@@ -796,8 +796,108 @@
 
 		return $data;
 	}
-	
-	function format_rsa_public_key($key_string) 
+
+	/**
+	 * 透過體檢條碼向第三方 (HMS) 取得報到批次資料，並轉換為 data_measure 查詢結果格式
+	 * (供 JTG_measure.php GET 且 from_neo=1 時使用)
+	 *
+	 * @param array  $param_data 查詢參數；需含 barcode 或 measure_no，可選 account / facility_id / machine_model / asset_no
+	 * @param string $member_id  呼叫者帳號 (未傳入 account 時作為 account 使用)
+	 * @return array result_message 格式，data 為量測資料陣列
+	 */
+	function get_neoupload_data(array $param_data, $member_id = "") {
+		global $g_gateway_token;
+
+		$remote_ip  = get_remote_ip();
+		$null_array = array();
+		$caption    = "健檢量測資料";
+		$log_member = "Neo_Upload back_end";
+		$log_table  = "log_message";
+
+		try {
+			// 1. 驗證參數
+			$barcode = trim((string)($param_data['barcode'] ?? $param_data['measure_no'] ?? ""));
+			// echo "barcode :$barcode\n";
+			if ($barcode === "") {
+				return result_message("false", "0x0201", "API parameter [barcode] or [measure_no] is required!", $null_array);
+			}
+
+			$account       = !empty($param_data['account']) ? trim($param_data['account']) : (string)$member_id;
+			$facility_id   = (isset($param_data['facility_id']) && is_numeric($param_data['facility_id'])) ? (int)$param_data['facility_id'] : 1;
+			$machine_model = isset($param_data['machine_model']) ? trim($param_data['machine_model']) : "";
+			$asset_no      = isset($param_data['asset_no']) ? trim($param_data['asset_no']) : "";
+			$neo_token      = isset($param_data['neo_token']) ? trim($param_data['neo_token']) : "";
+
+			// 3. 呼叫第三方 API
+			$res = get_from_third_party_api_via_barcode_api(
+				$barcode,
+				$log_member,
+				$account,
+				$facility_id,
+				$g_gateway_token,
+				$neo_token,
+				$remote_ip,
+				"呼叫第三方 API 取得條碼報到資料",
+				$log_table
+			);
+
+			if (($res['status'] ?? "false") !== "true" || ($res['code'] ?? "") !== "0x0200") {
+				return $res;
+			}
+
+			$hms    = $res['data'] ?? array();
+			$result = $hms['result'] ?? array();
+
+			// 4. 轉換日期 (checkin_at: "Y-m-d H:i" -> "Y-m-d H:i:s")
+			$checkin_at = $result['checkin_at'] ?? "";
+			$dt = DateTime::createFromFormat('Y-m-d H:i', $checkin_at) ?: DateTime::createFromFormat('Y-m-d H:i:s', $checkin_at);
+			$measure_date = $dt ? $dt->format('Y-m-d H:i:s') : ($checkin_at !== "" ? $checkin_at : date('Y-m-d H:i:s'));
+			$now = date('Y-m-d H:i:s');
+
+			// 5. 組 remark (委託單位 / 廠區 / 派工單號)
+			$remark_parts = array_filter(array(
+				$result['client_name'] ?? "",
+				$result['client_factory_name'] ?? "",
+				$result['delivery_order_no'] ?? ""
+			), 'strlen');
+
+			// 6. 轉換為 data_measure 欄位格式
+			$row = array(
+				"id"                => (int)($result['id'] ?? 0),   // HMS checkin batch id
+				"sid"               => "",
+				"facility_id"       => $facility_id,
+				"account"           => $account,
+				"measure_no"        => $result['barcode'] ?? $barcode,
+				"asset_no"          => $asset_no,
+				"device_type_zhtw"  => "",
+				"machine_model"     => $machine_model,
+				"online_type"       => "ON-LINE",
+				"is_uploaded"       => 0,
+				"json_data"         => json_encode($result, JSON_UNESCAPED_UNICODE),
+				"raw_data"          => "",
+				"file_name"         => "0",
+				"mime_type"         => "",
+				"file_size"         => 0,
+				"file_data"         => "",
+				"tester_identifier" => $result['id_card'] ?? "",
+				"tester_work_id"    => $result['employee_no'] ?? "",
+				"tester_name"       => $result['name'] ?? "",
+				"editor"            => "",
+				"measure_count"     => 1,
+				"measure_date"      => $measure_date,
+				"up_json_data"      => "",
+				"remark"            => implode(";", $remark_parts),
+				"created_at"        => $now,
+				"updated_at"        => $now
+			);
+
+			return result_message("true", "0x0200", "取得 $caption 成功", array($row));
+		} catch (Throwable $t) {
+			return result_message("false", "0x0209", "System error: " . $t->getMessage(), $null_array);
+		}
+	}
+
+	function format_rsa_public_key($key_string)
 	{
 		// 1. 移除既有的 PEM 標籤與所有空白/換行字元
 		$clean_key = preg_replace('/-----BEGIN[^-]+-----|-----END[^-]+-----|\s+/', '', $key_string);
@@ -885,13 +985,12 @@
                 // Target API Details
                 $api_url = "http://hms25.share-hope.com/api/api/backstage/health-examinations";
 
-                $gatewayToken = generate_gateway_token($err_msg, $account, $facility_id, $gateway_token, $public_key, $timestamp);
 				// echo "err_msg :$err_msg, gatewayToken :$gatewayToken\n\n";
 
 				// 設定 Request Headers (包含必填的 X-Gateway-Token)
                 $headers = array(
                     "Content-Type: application/json",
-                    "X-Gateway-Token: " . $gatewayToken
+                    "X-Gateway-Token: " . $gateway_token
                 );
 
 				// echo json_encode($headers);
@@ -977,6 +1076,146 @@
             if ($data_close_conn["status"] === "false") {
                 $data = $data_close_conn;
             }
+        }
+
+        return $result_data;
+    }
+
+    /**
+     * 透過體檢條碼 (barcode) 呼叫第三方 API 取得報到批次資料，並將結果寫入 log_message 資料表
+     * GET http://hms25.share-hope.com/api/api/backstage/checkins/batch_barcode/barcode_search/{barcode}/get-checkin-batch
+     *
+     * @param string   $barcode       體檢條碼 (例: B02611B00068)
+     * @param string   $member_id     操作人員/系統識別碼
+     * @param string   $account       操作員帳號 (產生 Gateway Token 用)
+     * @param int      $facility_id   機構 ID
+     * @param string   $gateway_token Gateway 專用 Token 密鑰 (目前未使用)
+     * @param string   $neo_token     第三方 API Bearer Token (寫入 Header: Authorization: Bearer xxx)
+     * @param string   $public_key    RSA 公鑰 (目前未使用)
+     * @param int|null $timestamp     時間戳 (選填)
+     * @param string   $remote_ip     來源 IP
+     * @param string   $caption       記錄與說明標題
+     * @param string   $log_table     Log 資料表名稱 (預設: log_message)
+     * @return array   result_message 格式；成功時 data 為第三方回傳的完整 JSON (含 result)
+     */
+    function get_from_third_party_api_via_barcode_api($barcode, $member_id, $account, $facility_id, $gateway_token, $neo_token, $remote_ip = "", $caption = "呼叫第三方 API 取得條碼報到資料", $log_table = "log_message")
+    {
+        if (empty($remote_ip)) $remote_ip = get_remote_ip();
+
+        $null_array   = array();
+        $barcode      = trim((string)$barcode);
+        $result_data  = result_message("false", "0x0209", "Unknown error", $null_array);
+
+        if ($barcode === "") {
+            return result_message("false", "0x0201", "API parameter [barcode] is required!", $null_array);
+        }
+        $neo_token = trim((string)$neo_token);
+        if ($neo_token === "") {
+            return result_message("false", "0x0206", "API parameter [neo_token] (Bearer Token) is required!", $null_array);
+        }
+
+        $db = new CXDB($remote_ip);
+        $link = null;
+
+        try {
+            $conn_res = $db->connect($link, $member_id, "");
+            if ($conn_res["status"] == "true") {
+                $curl_error   = "";
+                $err_msg      = "";
+                $api_response = "";
+
+                // Target API Details
+                $api_url = "http://hms25.share-hope.com/api/api/backstage/checkins/batch_barcode/barcode_search/"
+                         . rawurlencode($barcode) . "/get-checkin-batch";
+
+				// echo "api_url :$api_url\n";
+				// echo "account :$account, facility_id :$facility_id, gateway_token :$gateway_token\n";
+
+				// echo "err_msg :$err_msg, neo_token :$neo_token\n\n";
+                // 使用 Bearer Token 驗證
+                $headers = array(
+                    "Accept: application/json",
+                    "Authorization: Bearer " . $neo_token
+                );
+
+                // 1. 執行 API 呼叫 (GET，無 query 參數)
+                $api_response = callAPI4GW($curl_error, $api_url, null, "GET", $headers);
+
+                // 2. 判斷 API 呼叫結果
+                if (!empty($curl_error)) {
+                    $status_code  = "0x0210";
+                    $message_kind = "ERROR";
+                    $summary_text = "API Request Failed: " . $curl_error;
+                    $result_data  = result_message("false", $status_code, $summary_text, $null_array);
+                } else {
+                    $decoded_res = json_decode($api_response, true);
+                    $Hms_status  = (is_array($decoded_res) && isset($decoded_res['status'])) ? $decoded_res['status'] : -1;
+
+                    if ($Hms_status == -1) {
+                        $status_code  = "0x0203";
+                        $message_kind = "Failure";
+                        $summary_text = "API Request Failure - HMS invalid response (體檢條碼 :$barcode)";
+                        $result_data  = result_message("false", $status_code, $summary_text, $decoded_res !== null ? $decoded_res : $api_response);
+                    } else if (($Hms_status == 200 || $Hms_status == 201) && !empty($decoded_res['result'])) {
+                        $status_code  = "0x0200";
+                        $message_kind = "SUCCESS";
+                        $summary_text = "API Request Successful (體檢條碼 :$barcode)";
+                        $result_data  = result_message("true", $status_code, $summary_text, $decoded_res);
+                    } else if ($Hms_status == 200 || $Hms_status == 201) {
+                        $status_code  = "0x0204";
+                        $message_kind = "Failure";
+                        $summary_text = "API Request Successful but no data (體檢條碼 :$barcode)";
+                        $result_data  = result_message("true", $status_code, $summary_text, $decoded_res);
+                    } else {
+                        $status_code  = "0x0209";
+                        $message_kind = "Failure";
+                        $summary_text = "API Request Failure (體檢條碼 :$barcode)";
+                        $result_data  = result_message("false", $status_code, $summary_text, $decoded_res);
+                    }
+                }
+
+                // 3. 寫入 Log 至 log_message 資料表
+                $insert_sql = "INSERT INTO {$log_table}
+                    (create_date, measure_sid, hms_response, member_sid, message_kind, title, summary, content, script, remark)
+                    VALUES
+                    (NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+                $stmt = mysqli_prepare($link, $insert_sql);
+                if ($stmt) {
+                    $empty_sid     = "";
+                    $title_text    = $caption;
+                    $content_json  = json_encode(array("barcode" => $barcode, "account" => $account, "facilityId" => $facility_id), JSON_UNESCAPED_UNICODE);
+                    $script_info   = "Target URL: " . $api_url . " | Token: " . $gateway_token;
+                    $remark_text   = (!empty($curl_error)) ? "cURL Error: " . $curl_error : "Raw Response: " . $api_response;
+                    $response_json = json_encode(array(
+                        "status"          => $result_data["status"] ?? "",
+                        "code"            => $result_data["code"] ?? "",
+                        "responseMessage" => $result_data["responseMessage"] ?? ""
+                    ), JSON_UNESCAPED_UNICODE);
+
+                    $params = array(
+                        $empty_sid,
+                        $response_json,
+                        $member_id,
+                        $message_kind,
+                        $title_text,
+                        $summary_text,
+                        $content_json,
+                        $script_info,
+                        $remark_text
+                    );
+
+                    mysqli_stmt_bind_param($stmt, "sssssssss", ...$params);
+                    mysqli_stmt_execute($stmt);
+                    mysqli_stmt_close($stmt);
+                }
+            } else {
+                $result_data = $conn_res;
+            }
+        } catch (Throwable $e) {
+            $result_data = result_message("false", "0x0209", "Exception error: " . $e->getMessage(), $null_array);
+        } finally {
+            close_connection_finally($link, $remote_ip, $member_id);
         }
 
         return $result_data;

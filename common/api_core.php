@@ -46,7 +46,7 @@
 
 		return $result;
 	}
-	function callAPI4GW(&$error, $url, $data, $method="GET", $header=null, $usedefault_header=false)
+	function callAPI4GW(&$error, $url, $data, $method="GET", $header=null, $usedefault_header=false, $timeout=30, $connect_timeout=10)
 	{
 		$curl = curl_init();
 
@@ -97,6 +97,9 @@
 
 		curl_setopt($curl, CURLOPT_URL, $url);
 		curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+		// 逾時設定：避免第三方無回應時請求一直卡住 (秒)
+		curl_setopt($curl, CURLOPT_CONNECTTIMEOUT, (int)$connect_timeout);
+		curl_setopt($curl, CURLOPT_TIMEOUT, (int)$timeout);
 
 		// ★【新增防護 1】：加上 User-Agent 避免 Cloudflare 直接攔截
 		// curl_setopt($curl, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');

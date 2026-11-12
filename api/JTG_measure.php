@@ -133,6 +133,12 @@
                 // 1. 查詢量測資料 (GET)
                 // ==========================================
                 case "get":
+                    // from_neo == 1：改由第三方 (HMS) 依條碼取得資料
+                    if (isset($src_data['neo_token']) && isset($src_data['from_third']) && (string)$src_data['from_third'] === "1") {
+                        $data = get_neoupload_data($src_data, $member_id);
+                        break;
+                    }
+
                     $id            = isset($src_data['id']           ) && is_numeric($src_data['id']) ? intval($src_data['id']) : 0;
                     $sid           = isset($src_data['sid']          ) ? trim($src_data['sid'])  : '';
                     $facility_id   = isset($src_data['facility_id']  ) && is_numeric($src_data['facility_id']) ? intval($src_data['facility_id']) : 0;
