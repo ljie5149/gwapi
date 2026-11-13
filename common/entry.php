@@ -968,7 +968,7 @@
      * @param string $log_table     Log 資料表名稱 (預設: log_message)
      * @return array 包含執行狀態 (status) 與結果的陣列
      */
-    function upload_to_third_party_api($sid, $member_id, $payload, $account, $facility_id, $gateway_token, $public_key, $timestamp = null, $remote_ip = "", $caption = "呼叫第三方 API 上傳資料", $log_table = "log_message")
+    function upload_to_third_party_api($sid, $member_id, $payload, $account, $facility_id, $neo_token, $public_key, $timestamp = null, $remote_ip = "", $caption = "呼叫第三方 API 上傳資料", $log_table = "log_message")
     {
         if (empty($remote_ip)) $remote_ip = get_remote_ip();
 
@@ -990,7 +990,7 @@
 				// 設定 Request Headers (包含必填的 X-Gateway-Token)
                 $headers = array(
                     "Content-Type: application/json",
-                    "X-Gateway-Token: " . $gateway_token
+                    "X-Gateway-Token: " . $neo_token
                 );
 
 				// echo json_encode($headers);
@@ -1012,6 +1012,7 @@
 					// echo "decoded_res resp :$decoded_res\n";
 					try {
 						$Hms_status = (isset($decoded_res['status'])) ? $decoded_res['status'] : -1;
+						$Hms_msg = (isset($decoded_res['message'])) ? $decoded_res['message'] : "";
 						if ($Hms_status == -1) {
 							$status_code  = "0x0203";
 							$message_kind = "Failure";
@@ -1021,13 +1022,13 @@
 						} else if ($Hms_status == 200 || $Hms_status == 201) {
 							$status_code  = "0x0200";
 							$message_kind = "SUCCESS";
-							$summary_text = "API Request Successful (體檢條碼 :$barcode)";
+							$summary_text = "上傳國人健檢平台 Successful (體檢條碼 :$barcode) 訊息 :$Hms_msg";
 							$result_data  = result_message("true", $status_code, $summary_text, $decoded_res !== null ? $decoded_res : $api_response);
 							updateCommonJsonDate($link, $sid, $member_id, $remote_ip, $payload, $result_data, true);
 						} else {
 							$status_code  = "0x0209";
 							$message_kind = "Failure";
-							$summary_text = "API Request Failure (體檢條碼 :$barcode)";
+							$summary_text = "上傳國人健檢平台 (體檢條碼 :$barcode) 訊息 :$Hms_msg";
 							$result_data  = result_message("false", $status_code, $summary_text, $decoded_res !== null ? $decoded_res : $api_response);
 							updateCommonJsonDate($link, $sid, $member_id, $remote_ip, $payload, $result_data, false);
 						}
