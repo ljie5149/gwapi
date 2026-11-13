@@ -968,7 +968,7 @@
      * @param string $log_table     Log 資料表名稱 (預設: log_message)
      * @return array 包含執行狀態 (status) 與結果的陣列
      */
-    function upload_to_third_party_api($sid, $member_id, $payload, $account, $facility_id, $neo_token, $public_key, $timestamp = null, $remote_ip = "", $caption = "呼叫第三方 API 上傳資料", $log_table = "log_message")
+    function upload_to_third_party_api($sid, $member_id, $payload, $account, $facility_id, $gateway_token, $public_key, $timestamp = null, $remote_ip = "", $caption = "呼叫第三方 API 上傳資料", $log_table = "log_message")
     {
         if (empty($remote_ip)) $remote_ip = get_remote_ip();
 
@@ -984,13 +984,14 @@
                 
                 // Target API Details
                 $api_url = "http://hms25.share-hope.com/api/api/backstage/health-examinations";
-
+                
+				$gatewayToken = generate_gateway_token($err_msg, $account, $facility_id, $gateway_token, $public_key, $timestamp);
 				// echo "err_msg :$err_msg, gatewayToken :$gatewayToken\n\n";
 
 				// 設定 Request Headers (包含必填的 X-Gateway-Token)
                 $headers = array(
                     "Content-Type: application/json",
-                    "X-Gateway-Token: " . $neo_token
+                    "X-Gateway-Token: " . $gatewayToken
                 );
 
 				// echo json_encode($headers);
