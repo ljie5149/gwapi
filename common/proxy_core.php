@@ -70,10 +70,14 @@
 			curl_close($ch);
 			if ($body === false) gw_proxy_fail(502, '0x0502', '後端 API 連線失敗：'.$err);
 
+			// Token 失效：格式錯誤／過期（0x020E、0x0205 且訊息含 token），
+			// 或系統帳號 api_key 已更換（0x0206「請重新輸入密碼」）→ 換新 Token 重試一次
 			$res = json_decode($body, true);
-			$token_err = is_array($res) && ($res['status'] ?? '') === 'false'
-			             && in_array($res['code'] ?? '', ['0x020E', '0x0205'], true)
-			             && stripos((string)($res['responseMessage'] ?? ''), 'token') !== false;
+			$code = is_array($res) ? (string)($res['code'] ?? '') : '';
+			$msg  = is_array($res) ? (string)($res['responseMessage'] ?? '') : '';
+			$token_err = is_array($res) && ($res['status'] ?? '') === 'false' && (
+			                 (in_array($code, ['0x020E', '0x0205'], true) && stripos($msg, 'token') !== false)
+			              || ($code === '0x0206' && $msg === '請重新輸入密碼'));
 			if (!$token_err) return $body;
 		}
 		return $body;
