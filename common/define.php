@@ -8,7 +8,7 @@
 	$g_backend_title 	= "量測後台管理系統";
 	$g_supperuser_all 	= false;
 	
-	$g_is_remote = true;
+	$g_is_remote = false;
 
 	$g_google_map_api_key = 'AIzaSyD_1YB9j-QJE91x2_73S7RA3jtOGIBoMKU';
 	
