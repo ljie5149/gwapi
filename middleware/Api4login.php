@@ -81,7 +81,8 @@
 
             // 登入資訊寫入伺服器端 Session（會更換 Session ID 防止 Session Fixation）
             // 不再把 acc_id / user_role 寫進 Cookie，避免用戶端偽造身分
-            gw_login_user($acc_id, $acc_name, $user_role, $sso_token);
+            $facility_id = (int)($cur_member['facility_id'] ?? 0); // 機構資料隔離用
+            gw_login_user($acc_id, $acc_name, $user_role, $sso_token, $facility_id);
 
             echo json_encode([
                 "status"  => "true",

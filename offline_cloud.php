@@ -9,8 +9,6 @@
     $acc_id    = $gw_user['acc_id'];
     $member_id = $acc_id;
 
-    // 取得 SSO Token（存放於伺服器端 Session）
-    $sso_token = getGoldenKey();
     
     uiLocationPage();
     $cloud_url = ($g_is_online) ? "online_cloud.php" : "offline_cloud.php";

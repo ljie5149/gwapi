@@ -9,8 +9,6 @@
     $acc_id    = $gw_user['acc_id'];
     $member_id = $acc_id;
 
-    // 取得 SSO Token（存放於伺服器端 Session）
-    $sso_token = getGoldenKey();
 
     uiLocationPage();
     $cloud_url = "online_cloud.php";
@@ -230,15 +228,16 @@
     <script src="./js/flatpickr.zh-tw.js"></script>
 
     <script>
-        const DEVSEL_API_URL       = '<?= $g_root_url ?>api/JTG_devselection.php';
-        const DEV_API_URL          = '<?= $g_root_url ?>api/JTG_device.php';
+        const DEVSEL_API_URL       = 'api/web/devselection.php';
+        const DEV_API_URL          = 'api/web/device.php';
         const EXPORT_API_URL       = '<?= $g_root_url ?>api/export2excel.php';
         const IMPORT_API_URL       = '<?= $g_root_url ?>api/import2db.php';
         const PROGRESS_API_URL     = '<?= $g_root_url ?>api/progress.php';
         const DEL_PROGRESS_API_URL = '<?= $g_root_url ?>api/delete_progress.php';
         
         const MEMBER_ID            = '<?= htmlspecialchars($member_id); ?>';
-        const SSO_TOKEN            = '<?= htmlspecialchars($sso_token); ?>';
+        // SSO Token 不再送到瀏覽器（改由 api/web/* 後端代理處理）；非 GET 請求自動帶 CSRF token
+        <?= gw_csrf_fetch_js(); ?>
 
         let currentDeviceList = [];
         let debounceTimer = null;
@@ -573,7 +572,7 @@
             const editSelectElem = document.getElementById('editDeviceType');
 
             try {
-                const params = new URLSearchParams({ sso_token: SSO_TOKEN, get_all: '0' });
+                const params = new URLSearchParams({ get_all: '0' });
                 const response = await fetch(`${DEVSEL_API_URL}?${params.toString()}`);
                 const res = await response.json();
 
@@ -606,7 +605,7 @@
             const searchKeyword = document.getElementById('searchInput').value.trim();
 
             try {
-                const params = new URLSearchParams({ sso_token: SSO_TOKEN, get_all: '0', search_Key: searchKeyword });
+                const params = new URLSearchParams({ get_all: '0', search_Key: searchKeyword });
                 if (selectedType) params.append('device_type', selectedType);
 
                 const response = await fetch(`${DEV_API_URL}?${params.toString()}`);
@@ -801,12 +800,10 @@
                         method: 'DELETE',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
-                            sso_token: SSO_TOKEN,
                             id: parseInt(id),
                             who_call: 'device_list' })
                     });
                     // console.log(JSON.stringify({
-                    //         sso_token: SSO_TOKEN,
                     //         id: parseInt(id),
                     //         who_call: 'device_list' }));
                     const res = await response.json();
@@ -852,8 +849,7 @@
                 const response = await fetch(DEV_API_URL, {
                     method: 'PATCH',
                     headers: { 
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${SSO_TOKEN}`
+                        'Content-Type': 'application/json'
                     },
                     body: JSON.stringify(payload)
                 });

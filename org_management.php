@@ -9,8 +9,6 @@
     $acc_id    = $gw_user['acc_id'];
     $member_id = $acc_id;
 
-    // 取得 SSO Token（存放於伺服器端 Session）
-    $sso_token = getGoldenKey();
     // echo "username :${username}, userrole :${userrole}, acc_id :${member_id}, member_id :${member_id}";
 
     uiLocationPage(true);
@@ -180,9 +178,10 @@
     </div>
 
     <script>
-        const API_URL = '<?= $g_root_url ?>api/JTG_member.php';
-        const FACILITY_API_URL = '<?= $g_root_url ?>api/JTG_facility.php';
-        const SSO_TOKEN = '<?= htmlspecialchars($sso_token); ?>';
+        const API_URL = 'api/web/member.php';
+        const FACILITY_API_URL = 'api/web/facility.php';
+        // SSO Token 不再送到瀏覽器（改由 api/web/* 後端代理處理）；非 GET 請求自動帶 CSRF token
+        <?= gw_csrf_fetch_js(); ?>
         const ROLE = '<?= htmlspecialchars($userrole); ?>';
 
         // 全域變數
@@ -217,7 +216,6 @@
             if (facilityListCache.length === 0) {
                 try {
                     const params = new URLSearchParams();
-                    params.append('sso_token', SSO_TOKEN);
                     params.append('get_all', '1');
 
                     const response = await fetch(`${FACILITY_API_URL}?${params.toString()}`, { method: 'GET' });
@@ -262,7 +260,6 @@
             const searchKeyword = document.getElementById('searchInput').value.trim();
 
             const params = new URLSearchParams();
-            params.append('sso_token', SSO_TOKEN);
             params.append('role', ROLE);
 
             if (roleFilter !== '全部') params.append('filter_role', roleFilter);
@@ -423,7 +420,6 @@
 
             let method = 'POST';
             let payload = {
-                sso_token: SSO_TOKEN,
                 sid: account,
                 account: account,
                 member_name: memberName,
@@ -468,7 +464,6 @@
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        sso_token: SSO_TOKEN,
                         id: id,
                         status: newStatus,
                         who_call: 'web_management'
@@ -505,7 +500,6 @@
                         method: 'DELETE',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
-                            sso_token: SSO_TOKEN,
                             id: parseInt(cb.value),
                             who_call: 'web_management'
                         })

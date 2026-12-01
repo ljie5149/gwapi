@@ -9,8 +9,6 @@
     $acc_id    = $gw_user['acc_id'];
     $member_id = $acc_id;
 
-    // 取得 SSO Token（存放於伺服器端 Session）
-    $sso_token = getGoldenKey();
     uiLocationPage();
     $cloud_url = "online_cloud.php";
     $org_str = "";
@@ -172,9 +170,10 @@
     </div>
 
     <script>
-        const CFG_API_URL = '<?= $g_root_url ?>api/JTG_hostconfig.php';
+        const CFG_API_URL = 'api/web/hostconfig.php';
         const MEMBER_ID            = '<?= htmlspecialchars($member_id); ?>';
-        const SSO_TOKEN            = '<?= htmlspecialchars($sso_token); ?>';
+        // SSO Token 不再送到瀏覽器（改由 api/web/* 後端代理處理）；非 GET 請求自動帶 CSRF token
+        <?= gw_csrf_fetch_js(); ?>
         
         const hostModeSelect = document.getElementById('hostModeSelect');
         const offlineElements = document.querySelectorAll('.offline-only');
@@ -185,7 +184,7 @@
         // 1. 從 API 載入資料
         async function fetchHostConfig() {
             try {
-                const params = new URLSearchParams({ sso_token: SSO_TOKEN, get_all: '0' });
+                const params = new URLSearchParams({ get_all: '0' });
                 
                 const response = await fetch(`${CFG_API_URL}?${params.toString()}`);
                 const result = await response.json();
@@ -370,8 +369,7 @@
                 const response = await fetch(CFG_API_URL, {
                     method: 'PATCH',
                     headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${SSO_TOKEN}`
+                        'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({
                         sid: sid,

@@ -9,8 +9,6 @@
     $acc_id    = $gw_user['acc_id'];
     $member_id = $acc_id;
 
-    // 取得 SSO Token（存放於伺服器端 Session）
-    $sso_token = getGoldenKey();
 
     uiLocationPage();
     $cloud_url = ($g_is_online) ? "online_cloud.php" : "offline_cloud.php";
@@ -192,9 +190,10 @@
     <script src="./js/flatpickr.zh-tw.js"></script>
     
     <script>
-        const DEV_API_URL = '<?= $g_root_url ?>api/JTG_devselection.php';
-        const MEASURE_API_URL = '<?= $g_root_url ?>api/JTG_measure.php';
-        const SSO_TOKEN = '<?= htmlspecialchars($sso_token); ?>';
+        const DEV_API_URL = 'api/web/devselection.php';
+        const MEASURE_API_URL = 'api/web/measure.php';
+        // SSO Token 不再送到瀏覽器（改由 api/web/* 後端代理處理）；非 GET 請求自動帶 CSRF token
+        <?= gw_csrf_fetch_js(); ?>
 
         let currentMeasureData = []; // 快取從 JTG_measure API 撈出的原始資料
         let debounceTimer = null;
@@ -229,7 +228,6 @@
             const selectElem = document.getElementById('deviceSelect');
             try {
                 const params = new URLSearchParams();
-                params.append('sso_token', SSO_TOKEN);
                 params.append('get_all', '1');
 
                 const response = await fetch(`${DEV_API_URL}?${params.toString()}`, { method: 'GET' });
@@ -284,7 +282,6 @@
 
             try {
                 const params = new URLSearchParams();
-                params.append('sso_token', SSO_TOKEN);
                 if (startDate) params.append('start_date', startDate + ' 00:00:00');
                 if (endDate) params.append('end_date', endDate + ' 23:59:59');
                 if (deviceType) params.append('machine_model', deviceType);
@@ -487,7 +484,6 @@
                         method: 'DELETE',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
-                            sso_token: SSO_TOKEN,
                             id: parseInt(id),
                             who_call: 'dashboard'
                         })

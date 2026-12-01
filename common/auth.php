@@ -44,17 +44,54 @@
 		session_start();
 	}
 
-	function gw_login_user($acc_id, $acc_name, $role, $sso_token = '')
+	function gw_login_user($acc_id, $acc_name, $role, $sso_token = '', $facility_id = 0)
 	{
 		gw_session_start();
 		session_regenerate_id(true); // 防止 Session Fixation
 		$_SESSION['gw_auth'] = [
-			'acc_id'   => (string)$acc_id,
-			'acc_name' => (string)$acc_name,
-			'role'     => (string)$role,
-			'login_at' => time(),
+			'acc_id'      => (string)$acc_id,
+			'acc_name'    => (string)$acc_name,
+			'role'        => (string)$role,
+			'facility_id' => (int)$facility_id, // 機構資料隔離用（api/web/* 代理會強制套用）
+			'login_at'    => time(),
 		];
+		$_SESSION['gw_csrf'] = bin2hex(random_bytes(32));
 		if (!empty($sso_token)) $_SESSION['sso_token'] = $sso_token;
+	}
+
+	// CSRF token：頁面載入時輸出給 JS，非 GET 請求須以 X-CSRF-Token header 回傳
+	function gw_csrf_token()
+	{
+		gw_session_start();
+		if (empty($_SESSION['gw_csrf'])) $_SESSION['gw_csrf'] = bin2hex(random_bytes(32));
+		return $_SESSION['gw_csrf'];
+	}
+
+	function gw_csrf_check()
+	{
+		$sent = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+		$real = $_SESSION['gw_csrf'] ?? '';
+		return ($sent !== '' && $real !== '' && hash_equals($real, $sent));
+	}
+
+	// 輸出到頁面 <script> 內：包裝 window.fetch，所有非 GET 請求自動帶上 X-CSRF-Token
+	function gw_csrf_fetch_js()
+	{
+		$t = json_encode(gw_csrf_token());
+		return "(function () {\n".
+		       "            const csrf = {$t};\n".
+		       "            const origFetch = window.fetch.bind(window);\n".
+		       "            window.fetch = function (url, opts) {\n".
+		       "                opts = opts || {};\n".
+		       "                const m = (opts.method || 'GET').toUpperCase();\n".
+		       "                if (m !== 'GET' && m !== 'HEAD') {\n".
+		       "                    const h = new Headers(opts.headers || {});\n".
+		       "                    h.set('X-CSRF-Token', csrf);\n".
+		       "                    opts.headers = h;\n".
+		       "                }\n".
+		       "                return origFetch(url, opts);\n".
+		       "            };\n".
+		       "        })();";
 	}
 
 	function gw_current_user()
