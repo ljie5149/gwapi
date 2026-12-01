@@ -54,10 +54,6 @@
 			'role'     => (string)$role,
 			'login_at' => time(),
 		];
-		// 相容舊程式（mycom/、ui/ 讀取的 Session 欄位）
-		$_SESSION['userid']    = (string)$acc_id;
-		$_SESSION['accname']   = (string)$acc_name;
-		$_SESSION['user_role'] = (string)$role;
 		if (!empty($sso_token)) $_SESSION['sso_token'] = $sso_token;
 	}
 
