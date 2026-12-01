@@ -1,4 +1,5 @@
 <?php
+	require_once __DIR__.'/config_loader.php';
 	define("PHPGRID_DBTYPE","mysqli"); // mysql,oci8(for oracle),mssql,postgres,sybase
 	define("PHPGRID_LIBPATH", dirname(__FILE__)."/../".DIRECTORY_SEPARATOR."gridphp_object".DIRECTORY_SEPARATOR."lib".DIRECTORY_SEPARATOR);
 	
@@ -8,15 +9,15 @@
 	$g_backend_title 	= "量測後台管理系統";
 	$g_supperuser_all 	= false;
 	
-	$g_is_remote = false;
+	$g_is_remote = true;
 
-	$g_google_map_api_key = 'AIzaSyD_1YB9j-QJE91x2_73S7RA3jtOGIBoMKU';
+	$g_google_map_api_key = gw_config('google_map_api_key', '');
 	
 	// 資料庫
 	// -----------------------------------------------------------------------------------------------------------------
 	$g_db_ip		= ($g_is_remote) ? '172.31.38.189' : '127.0.0.1'; // 當地 mysql ip，不用改
 	$g_db_user		= "root";
-	$g_db_pwd		= ($g_is_remote) ? "JTG@1qaz@WSX" : "";
+	$g_db_pwd		= ($g_is_remote) ? gw_config('db_pwd_remote', '') : gw_config('db_pwd_local', '');
 
 	$g_db_name		= "gwapi";
 	$g_proj_url 	= ($g_is_remote) ? 'https://clinic.healthme.com.tw/' : 'http://localhost/醫療/國健/';
@@ -28,13 +29,12 @@
 	// 加密金鑰
 	$g_jotangiwww = "gwapi";
 	// -----------------------------------------------------------------------------------------------------------------
-	//$key = "9Dcl8uXVFt/vSYaizaE+KkAgXtYO0807"; //prod
-	$key 	= "YcL+NyCRl5FYMWhozdV5V8eu6qv3cLDL";	//uat
-	$g_iv  	= "77215989@jotangi";
+	$key 	= gw_config('crypt_key', '');	//uat
+	$g_iv  	= gw_config('crypt_iv', '');
 	$g_token_expire_sec = 3 * 24 * 60 * 60;
-	$g_k 	= 'PRJFy9bRrZZbO2CtpMJN6IcOffu5ODscEp8sknwEoRsIr2kPFOu5ru96ovaJFW2d';
+	$g_k 	= gw_config('api_key_g_k', '');
 
-	$g_gateway_token = "8f3d9a1e2b4c7f0a5e8d9c2b1a3f4e5d";
+	$g_gateway_token = gw_config('gateway_token', '');
 
 	// 系統參數
 	// -----------------------------------------------------------------------------------------------------------------

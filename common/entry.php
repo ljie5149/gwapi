@@ -3,8 +3,12 @@
 	// error_reporting(E_ALL); /** Error reporting */
 	require_once dirname(__FILE__).'/../PHPExcel-1.8/Classes/PHPExcel.php';
 	require_once dirname(__FILE__).'/../PHPExcel-1.8/Classes/PHPExcel/IOFactory.php'; /** Include PHPExcel_IOFactory */
-	ini_set('display_errors', TRUE);
-	ini_set('display_startup_errors', TRUE);
+	require_once __DIR__.'/config_loader.php';
+	// 錯誤訊息只在 debug 模式顯示，其餘寫入 PHP error log
+	$g_debug = (bool)gw_config('debug', false);
+	ini_set('display_errors', $g_debug ? '1' : '0');
+	ini_set('display_startup_errors', $g_debug ? '1' : '0');
+	ini_set('log_errors', '1');
 	define('EOL',(PHP_SAPI == 'cli') ? PHP_EOL : '<br />');
 	/*********************************************************/
 	/*                                                       */
@@ -1501,54 +1505,6 @@
 			if ($data_close_conn["status"] == "false") $data = $data_close_conn;
 		}
 		return $data;
-	}
-	function sendFCM($fcm_token, $FCM_title, $FCM_content, $FCM_extra)
-	{
-		global $g_notify_apiurl;
-
-		$FCM_url = $g_notify_apiurl;
-		$fcmresult = "";
-		if (!empty($FCM_extra)) {
-			$fields = array(
-				'to' 		   => $fcm_token,
-				"notification" => [
-									"body"  	   => $FCM_content,
-									"title" 	   => $FCM_title,
-									"icon"  	   => "ic_launcher",
-									"sound" 	   => "default",
-									"click_action" => $FCM_extra,
-				],
-			);
-		} else {
-			$fields = array(
-				'to' 		   => $fcm_token,
-				"notification" => [
-									"body" 	=> $FCM_content,
-									"title" => $FCM_title,
-									"icon"  => "ic_launcher",
-									"sound" => "default",
-				],
-			);
-		}
-		
-		$headers = array(
-			'Authorization: key=AAAAADrsV1M:APA91bEH_dSnFD_CtG2z4UyJo8kQSG5fziwYmyxQJeftr-PcLOPe_xoMhWxLIa-B9wn078EDTl-A3S8eZcExy49xdXxAGSMGA3QNbPZKBAI73jcstgdT77b8DspUmeFR59JD8QaABO1C',
-			'Content-Type: application/json',
-		);
-		for ($i = 0; $i < 3; $i++) {
-			$ch = curl_init();
-			curl_setopt($ch, CURLOPT_URL			, $FCM_url				);
-			curl_setopt($ch, CURLOPT_POST			, true					);
-			curl_setopt($ch, CURLOPT_HTTPHEADER		, $headers				);
-			curl_setopt($ch, CURLOPT_RETURNTRANSFER	, true					);
-			curl_setopt($ch, CURLOPT_SSL_VERIFYPEER	, false					);
-			curl_setopt($ch, CURLOPT_POSTFIELDS		, json_encode($fields)	);
-			$fcmresult = curl_exec($ch);
-			
-			curl_close($ch);	
-			if (strlen($fcmresult) > 2) break;							
-		}
-		return (strlen($fcmresult) > 2);
 	}
 	// 顯示過長資料，則使用縮略文字
 	function getShortText4Show($str, $max_len = 20)

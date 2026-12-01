@@ -60,14 +60,14 @@
 			$mail->isSMTP();
 			$mail->Host 		= 'smtp.gmail.com'				; // Gmail SMTP 主機
 			$mail->SMTPAuth 	= true							;
-			$mail->Username 	= 'utc1465@gmail.com'			; // Gmail 帳號
+			$mail->Username 	= gw_config('smtp_user', '')			; // Gmail 帳號
             // 加入 CC
             if ($cc) {
                 foreach ($cc_gov_member as $c) {
                     $mail->addCC($c);
                 }
             }
-			$mail->Password 	= 'kayyyceehjeigyvd'			; // 不是登入密碼，是 Gmail 產生的「應用程式專用密碼」
+			$mail->Password 	= gw_config('smtp_pass', '')			; // 不是登入密碼，是 Gmail 產生的「應用程式專用密碼」
         	$mail->SMTPSecure 	= PHPMailer::ENCRYPTION_SMTPS	; //Enable implicit TLS encryption
 			$mail->Port = 465;
 
