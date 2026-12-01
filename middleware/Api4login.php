@@ -79,18 +79,9 @@
             $acc_name  = $cur_member['member_name'] ?? $username;
             $user_role = $cur_member['role'] ?? '';
 
-            // Cookie 通用設定 (保存 1 天)
-            $cookie_options = [
-                'expires'  => time() + 86400, // 24小時
-                'path'     => '/',
-                'httponly' => true,           // 防止 JavaScript/XSS 讀取
-                'samesite' => 'Lax'
-            ];
-
-            // 寫入登入資訊至 Cookie (替代原本的 $_SESSION)
-            setcookie('acc_id', $acc_id, $cookie_options);
-            setcookie('acc_name', rawurlencode($acc_name), $cookie_options); // 避免中文姓名在 Cookie 亂碼
-            setcookie('user_role', $user_role, $cookie_options);
+            // 登入資訊寫入伺服器端 Session（會更換 Session ID 防止 Session Fixation）
+            // 不再把 acc_id / user_role 寫進 Cookie，避免用戶端偽造身分
+            gw_login_user($acc_id, $acc_name, $user_role, $sso_token);
 
             echo json_encode([
                 "status"  => "true",

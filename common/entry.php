@@ -46,6 +46,7 @@
     include("accessdb.php");
     include("author_define.php");
     include("mailCore.php");
+    include_once("auth.php"); // 伺服器端 Session 身分驗證
 	
 	function parse_inbody_binary_to_payloads($file_binary, $param_data, &$errMsg) {
 		$payloads = array();
@@ -1301,7 +1302,8 @@
 				return $cached_token;
 			}
 
-			$session_token = trim(($_COOKIE['sso_token'] ?? ''));
+			gw_session_start();
+			$session_token = trim(($_SESSION['sso_token'] ?? '')); // 只信任伺服器端 Session，不讀用戶端 Cookie
 			if (!empty($session_token)) {
 				$cached_token = $session_token;
 				return $session_token;
@@ -1340,9 +1342,7 @@
 		}
 
 		// 6. 寫入 Session 與快取
-		if (session_status() === PHP_SESSION_NONE) {
-			session_start();
-		}
+		gw_session_start();
 		$_SESSION['sso_token'] = $sso_token;
 		$cached_token = $sso_token;
 
@@ -1785,25 +1785,10 @@
 		$ret = "NONE";
 		global $g_supperuser_all;
 
-		// 從 Cookie 讀取角色與帳號名稱 (加上 rawurldecode 處理中文)
-		$userrole = $_COOKIE['user_role'] ?? '';
-		$accname  = isset($_COOKIE['acc_name']) ? trim(rawurldecode($_COOKIE['acc_name'])) : '';
-
-    	// echo "userrole :${userrole}, accname :${accname}";
-		// exit;
-		// 1. 若非登出頁檢查且權限角色為空，導回首頁
-		if (!$onlyChk4LogoutPage && empty($userrole)) {
-			$ret = "step1";
-			header("Location: ./");
-			exit;
-		}
-
-		// 2. 若帳號名稱為空，觸發登出流程
-		if ($accname === '') {
-			$ret = "若帳號名稱為空，觸發登出流程";
-			header("Location: logout.php");
-			exit;
-		}
+		// 1. 從伺服器端 Session 取得登入者；未登入（或逾時）一律導向登入頁
+		//    （舊版從 Cookie 讀 user_role / acc_name，可被用戶端偽造）
+		$user = requireLogin();
+		$userrole = $user['role'];
 
 		// 3. 特殊機構管理頁面轉向邏輯
 		if (!$skip_org_management && !$g_supperuser_all) {

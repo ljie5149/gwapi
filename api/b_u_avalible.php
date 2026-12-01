@@ -8,12 +8,13 @@
     /*************************************************/
 
     include("./../common/entry.php");
+    $gw_user = requireApiLogin(); // 未登入回 401
 	$data = array();
 	$remote_ip = get_remote_ip();
 
 	$table           = isset($_POST['table'          ]) ? $_POST['table'          ] : '';
 	$caption         = isset($_POST['caption'        ]) ? $_POST['caption'        ] : '';
-	$member_id       = isset($_POST['member_id'      ]) ? $_POST['member_id'      ] : '';
+	$member_id = $gw_user['acc_id']; // 改用登入者身分，不信任前端傳入的值
     $mode            = isset($_POST['mode'           ]) ? $_POST['mode'           ] : '';
 	$nid             = isset($_POST['rcd_id'         ]) ? $_POST['rcd_id'         ] : '';
     $avalible        = isset($_POST['avalible'       ]) ? $_POST['avalible'       ] : '';

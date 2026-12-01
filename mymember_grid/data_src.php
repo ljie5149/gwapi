@@ -1,5 +1,6 @@
 <?php
     include("./../common/entry.php");
+    requireApiLogin(); // 未登入回 401
 
 	$page = isset($_POST['page']) ? intval($_POST['page']) : 1;
 	$rows = isset($_POST['rows']) ? intval($_POST['rows']) : 10;

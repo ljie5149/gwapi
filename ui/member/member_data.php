@@ -1,5 +1,6 @@
 <?php
     include("./../common/entry.php");
+    requireApiLogin(); // 未登入回 401
 	global $g_db_table;
     
 	$data = array();

@@ -1,9 +1,9 @@
 <?php
     include("./common/entry.php");
-	session_start();
-	
-	$member_id  = isset($_SESSION['userid'] ) ? $_SESSION['userid'  ]: '';
-	$accname    = isset($_SESSION['accname']) ? $_SESSION['accname' ]: '';
+
+	$user       = gw_current_user();
+	$member_id  = $user['acc_id']   ?? '';
+	$accname    = $user['acc_name'] ?? '';
 	$data = array();
 	$remote_ip = get_remote_ip();
 
@@ -18,6 +18,8 @@
     } finally {
         $data_close_conn = close_connection_finally($link, $remote_ip, $member_id);
         if ($data_close_conn["status"] == "false") $data = $data_close_conn;
-        clearSession(true, true);
+        gw_logout(); // 清除 Session 與舊版登入 Cookie（舊版只清 Session，Cookie 仍有效）
+        header('Location: '.gw_login_url());
+        exit;
     }
 ?>

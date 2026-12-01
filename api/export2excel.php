@@ -1,6 +1,7 @@
 <?php
     header('Content-Type: application/json');
     include("./../common/entry.php");
+    $gw_user = requireApiLogin(); // 未登入回 401
 
     global $g_ProjectName, $g_Copyright, $g_sidemenu_idx, $g_db_table, $g_xlsx_out_path, $g_export_max;
     global $g_fldidx_name, $g_fldidx_show, $g_fldidx_comment;
@@ -8,7 +9,7 @@
 
     // 1. 取得與整理 POST 參數
     $file_name   = $_POST['filename'] ?? '';
-    $member_id   = $_POST['memberid'] ?? '';
+    $member_id = $gw_user['acc_id']; // 改用登入者身分，不信任前端傳入的值
     $caption     = $_POST['caption'] ?? '';
     $table       = $_POST['table'] ?? '';
     $where_str   = $_POST['where'] ?? '';

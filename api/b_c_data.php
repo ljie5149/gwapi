@@ -9,6 +9,7 @@
     header('Content-Type: application/json');
 
     include("./../common/entry.php");
+    $gw_user = requireApiLogin(); // 未登入回 401
     global $g_images_dir, $g_root_dir;
     global $g_fldidx_name, $g_fldidx_comment, $g_fldidx_show, $g_fldidx_showbuthide, $g_fldidx_lockedit, $g_fldidx_srch;
     global $g_fields_memneed, $g_fields_pdctdetlneed;
@@ -18,7 +19,7 @@
 
 	$table           = isset($_POST['table'          ]) ? $_POST['table'          ] : '';
 	$caption         = isset($_POST['caption'        ]) ? $_POST['caption'        ] : '';
-	$member_id       = isset($_POST['member_id'      ]) ? $_POST['member_id'      ] : '';
+	$member_id = $gw_user['acc_id']; // 改用登入者身分，不信任前端傳入的值
     $without_columns = isset($_POST['without_columns']) ? $_POST['without_columns'] : '';
     $image_path      = isset($_POST['image_path'     ]) ? $_POST['image_path'     ] : '';
     $base64image     = isset($_POST['file_content'   ]) ? $_POST['file_content'   ] : '';

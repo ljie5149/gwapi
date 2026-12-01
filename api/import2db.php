@@ -1,11 +1,12 @@
 <?php
     header('Content-Type: application/json');
     include("./../common/entry.php");
+    $gw_user = requireApiLogin(); // 未登入回 401
 
     global $g_xlsx_in_path, $g_fldidx_name, $g_fldidx_comment;
 
     $file_name   = $_POST['filename'] ?? '';
-    $member_id   = $_POST['memberid'] ?? '';
+    $member_id = $gw_user['acc_id']; // 改用登入者身分，不信任前端傳入的值
     $caption     = $_POST['caption']  ?? '';
     $table       = $_POST['table']    ?? 'data_device';
     $remote_ip   = get_remote_ip();

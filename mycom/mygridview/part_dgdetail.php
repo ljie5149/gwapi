@@ -1,5 +1,6 @@
 <?php
     include("./../../common/entry.php");
+    requireLogin(); // 未登入導向登入頁
 	$items = array();
 	$data = array();
 	$remote_ip = get_remote_ip();

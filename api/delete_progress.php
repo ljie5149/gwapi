@@ -1,10 +1,11 @@
 <?php
     include("./../common/entry.php");
+    $gw_user = requireApiLogin(); // 未登入回 401
     header('Content-Type: application/json');
 
 	$remote_ip = get_remote_ip();
     $data = array();
-	$member_id  = isset($_POST['memberid']) ? $_POST['memberid']: '';
+	$member_id = $gw_user['acc_id']; // 改用登入者身分，不信任前端傳入的值
 	$file_name  = isset($_POST['filename']) ? $_POST['filename']: '';
 	$flag       = isset($_POST['flag'   ]) ? $_POST['flag'   ]: '';
     $percentage  = 0;
