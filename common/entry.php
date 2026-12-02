@@ -347,8 +347,8 @@
 						array("tag" => "fev1",     "value" => $fev1),
 						array("tag" => "fev1_l",   "value" => $fev1_l),
 						array("tag" => "fev1_fvc", "value" => $fev1FvcRatio),
-						array("tag" => "pef",      "value" => $pef),
-						array("tag" => "fef25_75", "value" => $fef2575)
+						// array("tag" => "pef",      "value" => $pef),
+						// array("tag" => "fef25_75", "value" => $fef2575)
 					)
 				);
 
@@ -997,11 +997,13 @@
 				// echo json_encode($headers);
 				// echo "\n\n";
 				// echo json_encode($payload);
+    			JTG_wh_log('127.0.0.1', json_encode($payload), "sys", "neo");
 
                 // 1. 執行 API 呼叫 (請確認 callAPI 支援傳入 headers 陣列)
                 $api_response = callAPI4GW($curl_error, $api_url, $payload, "POST", $headers);
 
 				// echo "api resp :$api_response\n";
+    			JTG_wh_log('127.0.0.1', $api_response, "sys", "neo");
                 // 2. 判斷 API 呼叫結果
                 if (!empty($curl_error)) {
                     $status_code  = "0x0210";
