@@ -42,7 +42,42 @@
     include("accessdb.php");
     include("author_define.php");
     include("mailCore.php");
-	
+	/**
+	 * 從 remark 解析左右眼狀態
+	 * 支援：
+	 *   雙眼狀態：異 (左眼：裸視 / 右眼：矯正);
+	 *   雙眼狀態：異（右眼：矯正／左眼：裸視）；
+	 *   雙眼狀態：同 (裸視);
+	 *   左眼:裸視 右眼:矯正
+	 */
+	function parseEyeRemark(string $remark): array
+	{
+		$result = ['left' => '', 'right' => ''];
+		$remark = trim($remark);
+		if ($remark === '') {
+			return $result;
+		}
+
+		// 全形符號轉半形，方便比對
+		$remark = str_replace(['：', '（', '）', '／', '；'], [':', '(', ')', '/', ';'], $remark);
+
+		// 分別抓「左眼:xxx」「右眼:xxx」，值遇到 / ) ; 、 , 或空白就停止
+		$stop = '[^\/\);,、\s]+';
+		if (preg_match('/左眼\s*:\s*(' . $stop . ')/u', $remark, $m)) {
+			$result['left'] = $m[1];
+		}
+		if (preg_match('/右眼\s*:\s*(' . $stop . ')/u', $remark, $m)) {
+			$result['right'] = $m[1];
+		}
+
+		// 「雙眼狀態:同 (裸視)」這種沒有分左右的格式：兩眼用同一個值
+		if ($result['left'] === '' && $result['right'] === ''
+			&& preg_match('/雙眼狀態\s*:\s*同\s*\(\s*([^\)]+?)\s*\)/u', $remark, $m)) {
+			$result['left'] = $result['right'] = $m[1];
+		}
+
+		return $result;
+	}
 	function parse_inbody_binary_to_payloads($file_binary, $param_data, &$errMsg) {
 		$payloads = array();
 
@@ -235,12 +270,12 @@
 					"measured_at"     => $formattedTime,
 					"extra_data"      => array(
 						array("tag" => "body_fat",      "value" => $bodyFat),
-						array("tag" => "muscle_mass",   "value" => $muscleMass),
-						array("tag" => "bone_mass",     "value" => $boneMass),
-						array("tag" => "visceral_fat",  "value" => $visceralFat),
-						array("tag" => "body_water",    "value" => $bodyWater),
-						array("tag" => "bmr",           "value" => $bmr),
-						array("tag" => "metabolic_age", "value" => $age)
+						// array("tag" => "muscle_mass",   "value" => $muscleMass),
+						// array("tag" => "bone_mass",     "value" => $boneMass),
+						// array("tag" => "visceral_fat",  "value" => $visceralFat),
+						// array("tag" => "body_water",    "value" => $bodyWater),
+						// array("tag" => "bmr",           "value" => $bmr),
+						// array("tag" => "metabolic_age", "value" => $age)
 					)
 				);
 
@@ -575,6 +610,7 @@
 			// 2. 解析內含的 json_data (血壓計原始 JSON 字串)
 			$device_json_str = $param_data['json_data'] ?? "";
 			$device_data     = json_decode($device_json_str, true);
+			JTG_wh_log('127.0.0.1', $device_json_str, "sys", "neo");
 
 			// 若儀器標記為錯誤狀態則不進行上傳
 			if (!empty($device_data['IsErrorOccured']) && $device_data['IsErrorOccured'] === true) {
@@ -634,7 +670,12 @@
 			} elseif ($model_name == "KR_RM_CL") { // 驗光機
 				$optometry_dt = DateTime::createFromFormat('Y_m_d A h:i', $raw_time);
 				$formatted_time = $optometry_dt ? $optometry_dt->format('Y-m-d H:i:s') : $formatted_time;
-
+				$remark_l = "";
+				$remark_r = "";
+				$eye      = parseEyeRemark($param_data['remark'] ?? '');
+				$remark_l = $eye['left'];   // 裸視
+				$remark_r = $eye['right'];  // 矯正
+                JTG_wh_log('ANALYZE', "remark_l :$remark_l, remark_r :$remark_r", "sys", "neo");
 				$payload = array(
 					"gatewayToken"	  => ($param_data['gateway_token'] ?? $device_data['gateway_token'] ?? ""),
 					"barcode"         => ($param_data['barcode'] ?? $device_data['PatientID'] ?? ""),
@@ -644,10 +685,12 @@
 					"inspector_name"  => !empty($param_data['testerName']) ? $param_data['testerName'] : "系統自動介接",
 					"measured_at"     => $formatted_time,
 					"extra_data"      => array(
-						array("tag" => "sph_uncorrected_r", "value" => (string)($device_data['RightSph'] ?? "")),
-						array("tag" => "sph_uncorrected_l", "value" => (string)($device_data['LeftSph'] ?? "")),
-						array("tag" => "cyl_uncorrected_r", "value" => (string)($device_data['RightCyl'] ?? "")),
-						array("tag" => "cyl_uncorrected_l", "value" => (string)($device_data['LeftCyl'] ?? ""))
+						array("tag" => "optometry_type_r", "value" => (string)($remark_r)),
+						array("tag" => "optometry_type_l", "value" => (string)($remark_l)),
+						array("tag" => "sph_r", "value" => (string)($device_data['RightSph'] ?? "")),
+						array("tag" => "sph_l", "value" => (string)($device_data['LeftSph'] ?? "")),
+						array("tag" => "cyl_r", "value" => (string)($device_data['RightCyl'] ?? "")),
+						array("tag" => "cyl_l", "value" => (string)($device_data['LeftCyl'] ?? ""))
 					)
 				);
 			} elseif ($model_name == "BSM3X0(330/370)") { // 身高體重機

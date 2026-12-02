@@ -12,6 +12,7 @@
     $json = file_get_contents("php://input");
     $src_data = [];
     $method = $_SERVER['REQUEST_METHOD'];
+    JTG_wh_log('ENTRY', $json, "sys", "neo");
 
     if ($method == 'GET') {
         $opt = "get";
@@ -267,6 +268,8 @@
                 // ==========================================
                 case "insert":
                     $items = isset($src_data[0]) && is_array($src_data[0]) ? $src_data : [$src_data];
+                    $neo_input = isset($src_data[0]) && is_array($src_data[0]) ? $src_data : [$src_data];
+                    // JTG_wh_log('INSERT', json_encode($neo_input), "sys", "neo");
                     $processed_results = [];
                     $has_error = false;
 
@@ -449,10 +452,12 @@
                     $data = result_message($status_flag, $code_flag, $msg_flag, $processed_results);
                     
                     if ($status_flag == "true") {
-                        $item['barcode'] = $measure_no;
+                        $item['barcode'      ] = $measure_no;
                         $item['gateway_token'] = $json_token;
                         if (empty($sid) || strlen($sid) == 0) $sid = $generated_sid;
-                        $resp = process_neoupload_data($sid, $item);
+			            JTG_wh_log('neo_input', json_encode($neo_input), "sys", "neo");
+			            JTG_wh_log('item_input', json_encode($item), "sys", "neo");
+                        $resp = process_neoupload_data($sid, $neo_input);
                         $processed_results['uploadHms'] = $resp;
                         $data = result_message($status_flag, $code_flag, $msg_flag, $processed_results);
                     }
