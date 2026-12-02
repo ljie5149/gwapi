@@ -644,10 +644,10 @@
 					"inspector_name"  => !empty($param_data['testerName']) ? $param_data['testerName'] : "系統自動介接",
 					"measured_at"     => $formatted_time,
 					"extra_data"      => array(
-						array("tag" => "sph_r", "value" => (string)($device_data['RightSph'] ?? "")),
-						array("tag" => "sph_l", "value" => (string)($device_data['LeftSph'] ?? "")),
-						array("tag" => "cyl_r", "value" => (string)($device_data['RightCyl'] ?? "")),
-						array("tag" => "cyl_l", "value" => (string)($device_data['LeftCyl'] ?? ""))
+						array("tag" => "sph_uncorrected_r", "value" => (string)($device_data['RightSph'] ?? "")),
+						array("tag" => "sph_uncorrected_l", "value" => (string)($device_data['LeftSph'] ?? "")),
+						array("tag" => "cyl_uncorrected_r", "value" => (string)($device_data['RightCyl'] ?? "")),
+						array("tag" => "cyl_uncorrected_l", "value" => (string)($device_data['LeftCyl'] ?? ""))
 					)
 				);
 			} elseif ($model_name == "BSM3X0(330/370)") { // 身高體重機
