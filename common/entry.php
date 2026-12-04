@@ -305,7 +305,7 @@
 				return $payloads;
 			}
 
-			// 讀取第一行表頭 (Header)
+			// 讀取第一行表頭 (Header)，確認檔案非空
 			$firstRowData = fgetcsv($handle);
 			if (!$firstRowData) {
 				fclose($handle);
@@ -313,53 +313,49 @@
 				return $payloads;
 			}
 
-			// 移除 UTF-8 BOM 頭部（若存在）
-			if (isset($firstRowData[0])) {
-				$firstRowData[0] = preg_replace('/\x{EF}\x{BB}\x{BF}/', '', $firstRowData[0]);
-			}
+			// 固定欄位位置對照
+			$idxDate    = 0;  // 測試日期
+			$idxId      = 1;  // ID編號
+			$idxFvcL    = 49; // FVC (L)
+			$idxFvc     = 51; // FVC %預測值 (%)
+			$idxFev1L   = 62; // FEV1.0 (L)
+			$idxFev1    = 64; // FEV1.0 %預測值 (%)
+			$idxFev1Fvc = 21; // FEV1.0/FVC (%)
 
-			// 2. 建立欄位名稱對照 (Column Index Map)
-			$headerMap = array();
-			foreach ($firstRowData as $colIdx => $colName) {
-				if ($colName !== null) {
-					$headerMap[trim($colName)] = $colIdx;
-				}
-			}
-
-			// 3. 逐行讀取 CSV 資料列
+			// 2. 逐行讀取 CSV 資料列
 			while (($rowData = fgetcsv($handle)) !== false) {
 
-				// 輔助函式：依據欄位名稱取得儲存格值
-				$getValue = function($colName) use ($headerMap, $rowData) {
-					if (isset($headerMap[$colName]) && isset($rowData[$headerMap[$colName]])) {
-						$val = trim($rowData[$headerMap[$colName]]);
-						return ($val === '-' || $val === '' || $val === 'NaN') ? '' : $val;
+				// 輔助函式：依據固定欄位索引取得儲存格值
+				$getValueByIdx = function($colIdx) use ($rowData) {
+					if (isset($rowData[$colIdx])) {
+						$val = trim($rowData[$colIdx]);
+						// 處理可能出現的 UTF-8 BOM
+						$val = preg_replace('/^\x{EF}\x{BB}\x{BF}/u', '', $val);
+						return ($val === '-' || $val === '' || strcasecmp($val, 'NaN') === 0) ? '' : $val;
 					}
 					return '';
 				};
 
 				// 讀取標籤欄位
-				$patientId = $getValue('ID編號');
-				$rawTime   = $getValue('測試日期');
+				$patientId = $getValueByIdx($idxId);
+				$rawTime   = $getValueByIdx($idxDate);
 
 				// 若測量時間或 ID 為空則跳過無效列
 				if (empty($rawTime) && empty($patientId)) {
 					continue;
 				}
 
-				// 讀取肺功能相關指標數據
-				$fvc          = (float)$getValue('%預測值.3');        // FVC 預測百分比 (%)
-				$fvc_l        = (float)$getValue('FVC');             // FVC 實際公升數 (L)
-				$fev1         = (float)$getValue('%預測值.5');        // FEV1.0 預測百分比 (%)
-				$fev1_l       = (float)$getValue('FEV1.0');          // FEV1.0 實際公升數 (L)
-				$fev1FvcRatio = (float)$getValue('FEV1.0/FVC');      // 一秒率 (%)
-				$pef          = (float)$getValue('PEF');             // 峰值呼氣流速 (L/s)
-				$fef2575      = (float)$getValue('FEF25-75%');       // 強制呼氣中段流速 (L/s)
+				// 讀取肺功能相關指標數據（固定位置）
+				$fvc          = (float)$getValueByIdx($idxFvc);     // FVC 預測百分比 (%)
+				$fvc_l        = (float)$getValueByIdx($idxFvcL);    // FVC 實際公升數 (L)
+				$fev1         = (float)$getValueByIdx($idxFev1);    // FEV1.0 預測百分比 (%)
+				$fev1_l       = (float)$getValueByIdx($idxFev1L);   // FEV1.0 實際公升數 (L)
+				$fev1FvcRatio = (float)$getValueByIdx($idxFev1Fvc); // 一秒率 (%)
 
-				// 4. 時間格式轉換 (YYYY/MM/DD HH:MM:SS -> YYYY-MM-DD HH:MM:SS)
+				// 3. 時間格式轉換 (YYYY/MM/DD HH:MM:SS -> YYYY-MM-DD HH:MM:SS)
 				$formattedTime = date('Y-m-d H:i:s');
 				$cleanTimeStr  = str_replace('.', '-', trim($rawTime));
-				$dt            = DateTime::createFromFormat('Y/m/d H:i:s', $cleanTimeStr);
+				$dt = DateTime::createFromFormat('Y/m/d H:i:s', $cleanTimeStr);
 				if (!$dt) {
 					$dt = DateTime::createFromFormat('Y-m-d H:i:s', $cleanTimeStr);
 				}
@@ -367,7 +363,7 @@
 					$formattedTime = $dt->format('Y-m-d H:i:s');
 				}
 
-				// 5. 組裝為 STATION_PFT 標準 Payload 格式
+				// 4. 組裝為 STATION_PFT 標準 Payload 格式
 				$payload = array(
 					"gatewayToken"    => ($param_data['gateway_token'] ?? $device_data['gateway_token'] ?? ""),
 					"barcode"         => $patientId,
@@ -382,8 +378,6 @@
 						array("tag" => "fev1",     "value" => $fev1),
 						array("tag" => "fev1_l",   "value" => $fev1_l),
 						array("tag" => "fev1_fvc", "value" => $fev1FvcRatio),
-						// array("tag" => "pef",      "value" => $pef),
-						// array("tag" => "fef25_75", "value" => $fef2575)
 					)
 				);
 
