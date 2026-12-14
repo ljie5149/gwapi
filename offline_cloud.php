@@ -2,11 +2,15 @@
     include_once('common/entry.php');
     global $g_is_online, $g_online_zhtw, $g_backend_title, $g_supperuser_all;
 
-    // 改用 $_COOKIE 讀取登入資訊
-    $username  = isset($_COOKIE['acc_name']) ? rawurldecode($_COOKIE['acc_name']) : "";
-    $userrole  = $_COOKIE['user_role'] ?? "";
-    $acc_id    = $_COOKIE['acc_id'] ?? "";
-    $member_id = $_COOKIE['acc_id'] ?? $acc_id ?? ($acc_id ?: "web");
+    // 先確認已登入（未登入會被導回首頁，不會產生 SSO Token）
+    uiLocationPage();
+
+    // 登入資訊改由伺服器端 session 取得（cookie 可被使用者偽造，不再採用）
+    $login     = sec_get_login();
+    $username  = $login['acc_name']  ?? "";
+    $userrole  = $login['user_role'] ?? "";
+    $acc_id    = $login['acc_id']    ?? "";
+    $member_id = $acc_id;
 
     // 取得 SSO Token (優先使用 Cookie，若無則呼叫 getGoldenKey())
     $sso_token = $_COOKIE['sso_token'] ?? (function_exists('getGoldenKey') ? getGoldenKey() : "");

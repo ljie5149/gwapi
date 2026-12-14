@@ -1,5 +1,6 @@
 <?php
     include("./../common/entry.php");
+    sec_require_login_json(); // 後台 API：必須先登入（弱掃 M-01）
     header('Content-Type: application/json');
 
 	$remote_ip = get_remote_ip();

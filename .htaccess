@@ -1,0 +1,8 @@
+# 弱掃 gwapi M-07：禁止直接下載非公開檔案（資料庫結構、API 文件、版本控制資料）
+# 注意：update/ 是 JtgHealth 自動更新的來源，不可封鎖。
+<FilesMatch "^(T-Sql\.txt|openapi\.ya?ml|.*\.md|.*\.sql|.*\.pem|composer\.(json|lock))$">
+    Require all denied
+</FilesMatch>
+RedirectMatch 404 "/\.git(/|$)"
+# 不列出目錄內容（JtgHealth 以完整網址讀取 update/version.json，不受影響）
+Options -Indexes

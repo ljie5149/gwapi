@@ -3,8 +3,11 @@
 	// error_reporting(E_ALL); /** Error reporting */
 	require_once dirname(__FILE__).'/../PHPExcel-1.8/Classes/PHPExcel.php';
 	require_once dirname(__FILE__).'/../PHPExcel-1.8/Classes/PHPExcel/IOFactory.php'; /** Include PHPExcel_IOFactory */
-	ini_set('display_errors', TRUE);
-	ini_set('display_startup_errors', TRUE);
+	// 不在畫面上顯示 PHP 錯誤（避免洩漏路徑與 SQL），改寫入 Apache/PHP error log
+	ini_set('display_errors', FALSE);
+	ini_set('display_startup_errors', FALSE);
+	ini_set('log_errors', TRUE);
+	require_once dirname(__FILE__).'/security.php';
 	define('EOL',(PHP_SAPI == 'cli') ? PHP_EOL : '<br />');
 	/*********************************************************/
 	/*                                                       */
@@ -536,6 +539,13 @@
 			if (empty($ext)) {
 				$ext = 'csv';
 			}
+
+			// 安全檢查：拒絕可執行/網頁腳本副檔名，sid 只保留英數（防止寫入可執行檔或路徑穿越）
+			if (preg_match('/^(php\d?|phtml|pht|phar|phps|inc|htaccess|htpasswd|cgi|pl|py|asp|aspx|jsp|exe|dll|bat|cmd|sh|ps1|vbs|js|html?|svg)$/i', $ext)) {
+				$errMsg = "不允許的檔案類型：{$ext}";
+				return "";
+			}
+			$sid = sec_code($sid);
 
 			if (!empty($fileData)) {
 				// 取得帶有微秒的 DateTime 物件
@@ -1820,9 +1830,10 @@
 		$ret = "NONE";
 		global $g_supperuser_all;
 
-		// 從 Cookie 讀取角色與帳號名稱 (加上 rawurldecode 處理中文)
-		$userrole = $_COOKIE['user_role'] ?? '';
-		$accname  = isset($_COOKIE['acc_name']) ? trim(rawurldecode($_COOKIE['acc_name'])) : '';
+		// 從伺服器端 session 讀取角色與帳號名稱（cookie 可被使用者自行偽造，不再採用）
+		$login    = sec_get_login();
+		$userrole = $login['user_role'] ?? '';
+		$accname  = trim($login['acc_name'] ?? '');
 
     	// echo "userrole :${userrole}, accname :${accname}";
 		// exit;
@@ -2833,23 +2844,6 @@
 		return $query_rows;
 	}
 	
-	function updateSales($remote_ip, $link, $db, $table_member, $uid, $member_id)
-	{
-		$ret_msg = ""; $sql_param = ''; $nid = -1; $where_str = '';
-		if (!empty($member_id)) $where_str.= " AND mid='".$member_id."'";
-		$result = $db->getData($link, $table_member, "", "*", $where_str);
-		if (!is_null($result) && mysqli_num_rows($result) > 0) {
-			if ($row = mysqli_fetch_array($result)) {
-				$nid = $row["nid"];
-			}
-			$val = isset($_POST["sales_specify"]) ? $_POST["sales_specify"] : '';
-			if (!empty($val)) $sql_param = 'sales_specify="'.$val.'"';
-		}
-		if (!empty($sql_param) && $nid != -1) {
-			$sql = 'UPDATE '.$table_member.' SET '.$sql_param.' WHERE nid='.$nid.';';
-			if ($db->execute($link, $sql, $ret_msg) > 0) {}
-		}
-	}
 	function insertLogFcm($API_name, $who_call, $caption, $db, $link, $fcm_sid, $member_id, $avalible, $remark) {
 		global $g_db_table;
 		$table_logfcm = $g_db_table["logfcm2members"];
@@ -2868,226 +2862,6 @@
 			$msg_detail = get_error_symbol($data["code"])." query result :".$data["code"]." ".$data["responseMessage"];
 			$db->saveLog($link, $member_id, $who_call.' 呼叫 api', $API_name, $data["responseMessage"], $msg_detail);
 		}
-		return $data;
-	}
-	function modifyRecvaddr($who_call, $API_name, $remote_ip, $link, $db, $table, $sid, $operate, $uid, $recv_sid, $member_id
-						  , $column_info, $empty_fields
-						  , $caption, $get_all, $skip, $avalible, $order_by, &$recvaddr_sid, $mobile_uid='')
-	{
-		global $g_fldidx_name, $g_fldidx_comment, $g_fldidx_preholder, $g_fldidx_length, $g_fldidx_show, $g_fldidx_showbuthide, $g_fldidx_lockedit, $g_fldidx_srch;
-		
-		$data = array(); $null_array = array();
-
-		// 返回-參數不齊全
-		if ($skip) {
-			$empty_fields_zhtw = "";
-			for ($i = 0; $i < count($column_info); $i++) {
-				$com = $column_info[$i];
-				if (stripos($empty_fields, $com[$g_fldidx_name]) != false) {
-					$empty_fields_zhtw.= (empty($empty_fields_zhtw)) ? "" : ",";
-					$empty_fields_zhtw.= $com[$g_fldidx_comment];
-				}
-			}
-			$ret_str= "新增 [ $caption ] 資料異常，API 參數不全!「 $empty_fields_zhtw 」不可為空值";
-			$data = result_message("false", "0x0206", $ret_str, $null_array);
-			return $data;
-		}
-
-		// echo "sid :".$sid;
-		// 搜尋資料前準備
-		$where_str = '';
-		if (!empty($sid)) $where_str.= " AND sid='".$sid."'";
-		if (!empty($member_id)) $where_str.= " AND member_sid='".$member_id."'";
-		for ($i = 0; $i < count($column_info); $i++) {
-			$com = $column_info[$i];
-
-			$field    = $com[$g_fldidx_name];
-			$name     = $com[$g_fldidx_comment];
-			$show     = ($com[$g_fldidx_show]         == "true");
-			$hidden   = ($com[$g_fldidx_showbuthide]  == "true");
-			$search   = ($com[$g_fldidx_srch]         == "true");
-			$lockedit = ($com[$g_fldidx_lockedit]     == "true");
-			if ($show) {
-				$val = isset($_POST[$field]) ? $_POST[$field] : '';
-				if (strEndWith($field, '_date') && !empty($val)) $val = '';
-				if ($field == 'birthday' && !empty($val)) $val = '';
-				if (!empty($val)) $where_str.= " AND $field='".$val."'";
-			}
-		}
-		// echo "where :".$where_str;
-		// 搜尋資料
-		$nid = -1;
-		$srch_avalible = ($avalible == "D") ? 'Y' : 'D';
-		$result = $db->getData($link, $table, $member_id, "*", $where_str, $srch_avalible, $order_by);
-		if (!is_null($result) && mysqli_num_rows($result) > 0) {
-		    if ($row = mysqli_fetch_array($result)) {
-		        $nid = $row["nid"];
-				$recvaddr_sid = $row["sid"];
-		    }
-		}
-
-		// 找到資料
-		$where_str = ''; $ret_msg = '';
-		if ($operate == "delete") {
-			if (!empty($sid)) $where_str.= " AND sid='".$sid."'";
-			if (!empty($member_id)) $where_str.= " AND member_sid='".$member_id."'";
-			if (!empty($sid)) {
-				$sql = 'UPDATE '.$table.' SET avalible=\'D\' WHERE 1=1'.$where_str.';';
-
-				if ($db->execute($link, $sql, $ret_msg) > 0) {
-					$data = getRecvInfo($API_name, $who_call, $remote_ip, $link, $db, $member_id, $caption, "");
-					$query_rows = $data["json"];
-					$ret_str = '變更 '.$caption.' 資料成功 !';
-					$data = result_message("true", "0x0200", $ret_str, $query_rows);
-					$db->saveLog($link, $member_id, $who_call.' 呼叫api', $caption, '變更資料', $data['responseMessage'], $sql);
-				} else {
-					$ret_str = '變更 '.$caption.' 資料無效!';
-					$data = result_message("false", "0x0206", $ret_str, array());
-					$db->saveLog($link, $member_id, $who_call.' 呼叫api', $caption, '變更資料', $data['responseMessage'], $sql);
-				}
-			} else {
-				$ret_str = $caption.' 沒有資料需刪除！';
-				$data = result_message("false", "0x0206", $ret_str, array());
-			}
-		} else if ($operate == "edit") {
-			$prev_data_array = array();
-			$where_str.= " AND nid='".$nid."'";
-			if (!empty($member_id)) $where_str.= " AND member_sid='".$member_id."'";
-			
-			// 取得現有收件資料
-		    $result = $db->getData($link, $table, "", "*", $where_str);
-		    if (!is_null($result) && mysqli_num_rows($result) > 0) {
-		        if ($row = mysqli_fetch_array($result)) {
-		            for ($i = 0; $i < count($column_info); $i++) {
-		                $com  = $column_info[$i];
-		                $show = ($com[$g_fldidx_show] == "true");
-		                if ($show) {
-		                    $field    = $com[$g_fldidx_name];
-		                    $prev_data_array[$field] = $row[$field];
-		                }
-		            }
-		        }
-		    }
-
-			// 搜尋變更項目
-			$sql_param = ""; $new_value = "";
-			for ($i = 0; $i < count($column_info); $i++) {
-				$com = $column_info[$i];
-
-				$field    = $com[$g_fldidx_name];
-				$name     = $com[$g_fldidx_comment];
-				$show     = ($com[$g_fldidx_show]         == "true");
-				$hidden   = ($com[$g_fldidx_showbuthide]  == "true");
-				$search   = ($com[$g_fldidx_srch]         == "true");
-				$lockedit = ($com[$g_fldidx_lockedit]     == "true");
-				if ($show) {
-					$val = isset($_POST[$field]) ? $_POST[$field] : '';
-					if (strEndWith($field, '_date') && !empty($val)) $val = get24HourFormat($val);
-					if ($field == 'birthday' && !empty($val)) $val = getDateFormat($val);
-					if ($field == 'receive_sid') $val = $recv_sid;
-
-					// if (empty($new_value)) continue;
-					foreach ($prev_data_array as $prev_key => $prev_value ) { // 比對資料是否不同，不同則加入更新項目
-						if ($prev_key == $field && !empty($val) && $val != $prev_value) {
-							$sql_param.= (strlen($sql_param) > 0) ? "," : "";
-							$sql_param.= $field.'="'.$val.'"';
-						}
-					}
-				}
-			}
-
-			// 更新資料
-			if (!empty($sql_param)) {
-				$sql = 'UPDATE '.$table.' SET '.$sql_param.' WHERE nid='.$nid.';';
-				
-				$ret_msg = "";
-				if ($db->execute($link, $sql, $ret_msg) > 0) {
-					if (!empty($member_id)) {
-						$data = getRecvInfo($API_name, $who_call, $remote_ip, $link, $db, $member_id, $caption, "");
-						$query_rows = $data["json"];
-						// $query_rows = getTableData($remote_ip, $link, $db, $table, "", $member_id, "", $where_str, $avalible, $order_by, $get_all);
-					}
-					$ret_str = '變更 '.$caption.' 資料成功 !';
-					$data = result_message("true", "0x0200", $ret_str, $query_rows);
-					$db->saveLog($link, $member_id, $who_call.' 呼叫api', $caption, '變更資料', $data['responseMessage'], $sql);
-				} else {
-					$ret_str = '變更 '.$caption.' 資料無效!';
-					$data = result_message("false", "0x0206", $ret_str, array());
-					$db->saveLog($link, $member_id, $who_call.' 呼叫api', $caption, '變更資料', $data['responseMessage'], $sql);
-				}
-			} else {
-				$ret_str = $caption.' 沒有資料待變更！';
-				$data = result_message("false", "0x0206", $ret_str, array());
-			}
-		} else if ($operate == "insert") {
-			$where_str = ""; $chk_data = '';
-			$fields = "sid,create_date,member_sid";
-			$values = '"'.$uid.'",NOW()'.',"'.$member_id.'"';
-			$recvaddr_sid = $uid;
-			for ($i = 0; $i < count($column_info); $i++) {
-				$com = $column_info[$i];
-
-				$field    = $com[$g_fldidx_name];
-				$name     = $com[$g_fldidx_comment];
-				$show     = ($com[$g_fldidx_show]         == "true");
-				$hidden   = ($com[$g_fldidx_showbuthide]  == "true");
-				$search   = ($com[$g_fldidx_srch]         == "true");
-				$lockedit = ($com[$g_fldidx_lockedit]     == "true");
-				if ($show) {
-					$val = isset($_POST[$field]) ? $_POST[$field] : '';
-					if ($field == 'receive_sid') $val = $recv_sid;
-					if (!empty($val)) {
-						if (strEndWith($field, '_date')) { // 日期格式標準化
-							$val = get24HourFormat($val);
-						}
-						if (!empty($val)) {
-							$fields .= (strlen($fields) > 0) ? "," : ""; $fields .= $field;
-							$values .= (strlen($values) > 0) ? "," : ""; $values .= '"'.$val.'"';
-							$chk_data.= " AND $field='".$val."'";
-						}
-					} else {
-						if ($field == "avalible") {
-							$fields .= (strlen($fields) > 0) ? "," : ""; $fields .= $field;
-							$values .= (strlen($values) > 0) ? "," : ""; $values .= '"Y"';
-						} else if (strEndWith($field, '_date')) {
-							$fields .= (strlen($fields) > 0) ? "," : ""; $fields .= $field;
-							$values .= (strlen($values) > 0) ? "," : ""; $values .= "NOW()";
-						}
-					}
-				}
-			}
-			if (!empty($member_id)) $chk_data.= " AND member_sid='".$member_id."'";
-			$result = $db->getData($link, $table, $member_id, "*", $chk_data, $srch_avalible, $order_by);
-			if (!is_null($result) && mysqli_num_rows($result) > 0) {
-				if (!empty($member_id)) {
-					$where_str = " AND member_sid='".$member_id."'";
-					$data = getRecvInfo($API_name, $who_call, $remote_ip, $link, $db, $member_id, $caption, "");
-					$query_rows = $data["json"];
-					// $query_rows = getTableData($remote_ip, $link, $db, $table, "", $member_id, "", $where_str, $avalible, $order_by, $get_all);
-					// var_dump($query_rows);
-				}
-				$query_rows["err"] = "資料已存在";
-				$data    = result_message("false", "0x0206", "新增 $caption 失敗", $query_rows);
-				$msg_detail = get_error_symbol($data["code"])." query result :".$data["code"]." ".$data["responseMessage"];
-				$db->saveLog($link, $member_id, $who_call.' 呼叫 api', $API_name, $data["responseMessage"], $msg_detail);
-				return $data;
-			}
-			$ret_msg = "";
-			$sql = 'INSERT INTO '.$table.' ('.$fields.') VALUES ('.$values.');';
-			if ($db->execute($link, $sql, $ret_msg) > 0) {
-				$data = getRecvInfo($API_name, $who_call, $remote_ip, $link, $db, $member_id, $caption, "");
-				$query_rows = $data["json"];
-				$data = result_message("true", "0x0200", "新增 $caption 成功", $query_rows);
-				$msg_detail = get_error_symbol($data["code"])." query result :".$data["code"]." ".$data["responseMessage"];
-				$db->saveLog($link, $member_id, $who_call.' 呼叫 api', $API_name, $data["responseMessage"], $msg_detail);
-			} else {
-				$null_array["err"] = $ret_msg;
-				$data    = result_message("false", "0x0206", "新增 $caption 失敗", $null_array);
-				$msg_detail = get_error_symbol($data["code"])." query result :".$data["code"]." ".$data["responseMessage"];
-				$db->saveLog($link, $member_id, $who_call.' 呼叫 api', $API_name, $data["responseMessage"], $msg_detail);
-			}
-		}
-		// var_dump($data);
 		return $data;
 	}
 	function chkDiffData4Recv($who_call, $API_name, $caption, $member_id,
@@ -3143,64 +2917,6 @@
 		}
 		return $sql_param;
 	}
-	function insertRecv($operate, $who_call, $API_name, $remote_ip, $link, $db, $table, $uid, $member_id, $column_info , $caption)
-	{
-		global $g_fldidx_name, $g_fldidx_comment, $g_fldidx_preholder, $g_fldidx_length, $g_fldidx_show, $g_fldidx_showbuthide, $g_fldidx_lockedit, $g_fldidx_srch;
-		
-		$data = array(); $null_array = array();
-		$fields = "sid,create_date,member_sid";
-		$values = '"'.$uid.'",NOW()'.',"'.$member_id.'"';
-		for ($i = 0; $i < count($column_info); $i++) {
-			$com = $column_info[$i];
-
-			$field    = $com[$g_fldidx_name];
-			$name     = $com[$g_fldidx_comment];
-			$show     = ($com[$g_fldidx_show]         == "true");
-			$hidden   = ($com[$g_fldidx_showbuthide]  == "true");
-			$search   = ($com[$g_fldidx_srch]         == "true");
-			$lockedit = ($com[$g_fldidx_lockedit]     == "true");
-			if ($show) {
-				$val = isset($_POST[$field]) ? $_POST[$field] : '';
-				if (!empty($val)) {
-					if (strEndWith($field, '_date')) { // 日期格式標準化
-						$val = get24HourFormat($val);
-					}
-					if (!empty($val)) {
-						$fields .= (strlen($fields) > 0) ? "," : ""; $fields .= $field;
-						$values .= (strlen($values) > 0) ? "," : ""; $values .= '"'.$val.'"';
-					}
-				} else {
-					if ($field == "avalible") {
-						$fields .= (strlen($fields) > 0) ? "," : ""; $fields .= $field;
-						$values .= (strlen($values) > 0) ? "," : ""; $values .= '"Y"';
-					} else if (strEndWith($field, '_date')) {
-						$fields .= (strlen($fields) > 0) ? "," : ""; $fields .= $field;
-						$values .= (strlen($values) > 0) ? "," : ""; $values .= "NOW()";
-					}
-				}
-			}
-		}
-
-		switch ($operate) {
-			case "insert": $operate_str = "新增"; break;
-			case "edit"	 : $operate_str = "編輯";break;
-		}
-		$ret_msg = "";
-		$sql = 'INSERT INTO '.$table.' ('.$fields.') VALUES ('.$values.');';
-		if ($db->execute($link, $sql, $ret_msg) > 0) {
-			$null_array["recv_sid"] = $uid;
-			$data = result_message("true", "0x0200", $operate_str." $caption 資訊成功", $null_array);
-			$msg_detail = get_error_symbol($data["code"])." query result :".$data["code"]." ".$data["responseMessage"];
-			$db->saveLog($link, $member_id, $who_call.' 呼叫 api', $API_name, $data["responseMessage"], $msg_detail);
-		} else {
-			$null_array["recv_sid"] = "";
-			$null_array["error"   ] = $ret_msg;
-			$data    = result_message("false", "0x0206", $operate_str." $caption 失敗", $null_array);
-			$msg_detail = get_error_symbol($data["code"])." query result :".$data["code"]." ".$data["responseMessage"];
-			$db->saveLog($link, $member_id, $who_call.' 呼叫 api', $API_name, $data["responseMessage"], $msg_detail);
-		}
-		return $data;
-	}
 	function updateRecv($who_call, $API_name, $remote_ip, $link, $db, $table, $nid, $recv_sid, $member_id, $sql_param, $column_info , $caption, $json_token)
 	{
 		$data = array(); $null_array = array();
@@ -3222,238 +2938,6 @@
 		} else {
 			$ret_str = $caption.' 沒有資料待變更！';
 			$data = result_message("false", "0x0206", $ret_str, $null_array);
-		}
-		return $data;
-	}
-	function modifyRecv($operate, $who_call, $API_name, $remote_ip, $link, $db, $table, $uid, $invoice_uid, $member_id
-					  , $column_info, $empty_fields
-					  , $caption, $json_token, $skip)
-	{
-		global $g_fldidx_name, $g_fldidx_comment, $g_fldidx_preholder, $g_fldidx_length, $g_fldidx_show, $g_fldidx_showbuthide, $g_fldidx_lockedit, $g_fldidx_srch;
-		
-		$ret_msg = ""; $recv_sid = ""; $chk_data = "";
-		$data = array(); $null_array = array();
-
-		// 返回-參數不齊全
-		if ($skip) {
-			$empty_fields_zhtw = "";
-			for ($i = 0; $i < count($column_info); $i++) {
-				$com = $column_info[$i];
-				if (stripos($empty_fields, $com[$g_fldidx_name]) != false) {
-					$empty_fields_zhtw.= (empty($empty_fields_zhtw)) ? "" : ",";
-					$empty_fields_zhtw.= $com[$g_fldidx_comment];
-				}
-			}
-			$ret_str= "新增 [ $caption ] 資料異常，API 參數不全!「 $empty_fields_zhtw 」不可為空值";
-			$data = result_message("false", "0x0206", $ret_str, $null_array);
-			return $data;
-		}
-
-		if (!empty($member_id)) $chk_data.= " AND member_sid='".$member_id."'";
-        
-		// 現有符合收件資料
-		$nid = -1;
-		$result = $db->getData($link, $table, "", "*", $chk_data);
-		if (!is_null($result) && mysqli_num_rows($result) > 0) {
-			if ($row = mysqli_fetch_array($result)) {
-				$nid	  = $row["nid"];
-				$recv_sid = $row["sid"];
-			}
-			$null_array["recv_sid"] = $recv_sid;
-
-			if ($nid > -1) {
-				$sql_param = chkDiffData4Recv($who_call, $API_name, $caption, $member_id,
-								$remote_ip, $link, $db, $table, $nid, $uid, $invoice_uid, $column_info);
-
-				// 更新資料
-				if (!empty($sql_param)) {
-					$data = insertRecv($operate, $who_call, $API_name, $remote_ip, $link, $db, $table, $uid, $member_id , $column_info , $caption);
-					// $data = updateRecv($who_call, $API_name, $remote_ip, $link, $db, $table, $nid, $recv_sid, $member_id, $sql_param, $column_info , $caption, $json_token);
-				} else {
-					$ret_str = $caption.' 沒有資料待變更！';
-					$data = result_message("true", "0x0200", $ret_str, $null_array);
-				}
-			} else {
-				$data = result_message("false", "0x0206", "編輯資料異常，找不到對應的 ".$caption." 資料", $null_array);
-				$msg_detail = get_error_symbol($data["code"])." query result :".$data["code"]." ".$data["responseMessage"];
-				$db->saveLog($link, $member_id, 'App 呼叫 api', $API_name, $data["responseMessage"], $msg_detail);
-				$data = insertRecv($operate, $who_call, $API_name, $remote_ip, $link, $db, $table, $uid, $member_id , $column_info , $caption);
-			}
-		} else {
-			// 新增
-			$data = insertRecv($operate, $who_call, $API_name, $remote_ip, $link, $db, $table, $uid, $member_id , $column_info , $caption);
-		}
-		return $data;
-	}
-	function modifyInvoice($who_call, $API_name, $remote_ip, $link, $db, $table, &$uid
-					     , $column_info, $caption)
-	{
-		global $g_fldidx_name, $g_fldidx_comment, $g_fldidx_preholder, $g_fldidx_length, $g_fldidx_show, $g_fldidx_showbuthide, $g_fldidx_lockedit, $g_fldidx_srch;
-		
-		$ret_msg = "";
-		$data = array(); $null_array = array();
-
-		// 搜尋資料前準備
-		$chk_data = '';
-		if (!empty($member_id)) $chk_data.= " AND member_sid='".$member_id."'";
-		for ($i = 0; $i < count($column_info); $i++) {
-			$com = $column_info[$i];
-
-			$field    = $com[$g_fldidx_name];
-			$name     = $com[$g_fldidx_comment];
-			$show     = ($com[$g_fldidx_show]         == "true");
-			$hidden   = ($com[$g_fldidx_showbuthide]  == "true");
-			$search   = ($com[$g_fldidx_srch]         == "true");
-			$lockedit = ($com[$g_fldidx_lockedit]     == "true");
-			if ($show) {
-				$val = isset($_POST[$field]) ? $_POST[$field] : '';
-				if (strEndWith($field, '_date') && !empty($val)) $val = '';
-				if ($field == 'birthday' && !empty($val)) $val = '';
-				if (!empty($val)) $chk_data.= " AND $field='".$val."'";
-			}
-		}
-        
-		// 現有符合收件資料
-		$nid = -1;
-		$result = $db->getData($link, $table, "", "*", $chk_data);
-		if (!is_null($result) && mysqli_num_rows($result) > 0) {
-			if ($row = mysqli_fetch_array($result)) {
-				$nid = $row["nid"];
-				$uid = $row["sid"];
-			}
-
-			// 編輯
-			$where_str = '';
-			$prev_data_array = array();
-			if ($nid > -1) $where_str.= " AND nid='".$nid."'";
-
-			// 取得現有收件資料
-			$result = $db->getData($link, $table, "", "*", $where_str);
-			if (!is_null($result) && mysqli_num_rows($result) > 0) {
-				// 取得舊資料
-				if ($row = mysqli_fetch_array($result)) {
-					for ($i = 0; $i < count($column_info); $i++) {
-						$com  = $column_info[$i];
-						$show = ($com[$g_fldidx_show] == "true");
-						if ($show) {
-							$field    = $com[$g_fldidx_name];
-							$prev_data_array[$field] = $row[$field];
-						}
-					}
-				}
-			}
-
-			if ($nid > -1) {
-				$sql_param = ""; $new_value = "";
-				for ($i = 0; $i < count($column_info); $i++) {
-					$com = $column_info[$i];
-
-					$field    = $com[$g_fldidx_name];
-					$name     = $com[$g_fldidx_comment];
-					$show     = ($com[$g_fldidx_show]         == "true");
-					$hidden   = ($com[$g_fldidx_showbuthide]  == "true");
-					$search   = ($com[$g_fldidx_srch]         == "true");
-					$lockedit = ($com[$g_fldidx_lockedit]     == "true");
-					if ($show) {
-						$val = isset($_POST[$field]) ? $_POST[$field] : '';
-						if (strEndWith($field, '_date') && !empty($val)) $val = get24HourFormat($val);
-						if ($field == 'birthday' && !empty($val)) $val = getDateFormat($val);
-
-						// if (empty($new_value)) continue;
-						foreach ($prev_data_array as $prev_key => $prev_value ) { // 比對資料是否不同，不同則加入更新項目
-							if ($prev_key == $field && !empty($val) && $val != $prev_value) {
-								$sql_param.= (strlen($sql_param) > 0) ? "," : "";
-								$sql_param.= $field.'="'.$new_value.'"';
-							}
-						}
-					}
-				}
-
-				// 更新資料
-				if (!empty($sql_param)) {
-					$insert_log = false;
-					$sql = 'UPDATE '.$table.' SET '.$sql_param.' WHERE nid='.$nid.';';
-					
-					if ($db->execute($link, $sql, $ret_msg) > 0) {
-						$ret_str = '變更 '.$caption.' 資料成功 !';
-						$data = result_message("true", "0x0200", $ret_str, $null_array);
-						$db->saveLog($link, $member_id, $who_call.' 呼叫api', $caption, '變更資料', $data['responseMessage'], $sql);
-					} else {
-						$ret_str = '變更 '.$caption.' 資料無效!';
-						$data = result_message("false", "0x0206", $ret_str, array());
-						$db->saveLog($link, $member_id, $who_call.' 呼叫api', $caption, '變更資料', $data['responseMessage'], $sql);
-					}
-				} else {
-					$ret_str = $caption.' 沒有資料待變更！';
-					$data = result_message("true", "0x0200", $ret_str, $null_array);
-				}
-			} else {
-				$data = result_message("false", "0x0206", "編輯資料異常，找不到對應的發票資訊！", $null_array);
-				$msg_detail = get_error_symbol($data["code"])." query result :".$data["code"]." ".$data["responseMessage"];
-				$db->saveLog($link, $member_id, 'App 呼叫 api', $API_name, $data["responseMessage"], $msg_detail);
-			}
-		} else {
-			// 新增
-			$sql_param = ''; $nid = -1; $where_str = '';
-			if (!empty($member_id)) $where_str.= " AND mid='".$member_id."'";
-			$result = $db->getData($link, $table, "", "*", $where_str);
-			if (!is_null($result) && mysqli_num_rows($result) > 0) {
-				if ($row = mysqli_fetch_array($result)) {
-					$nid = $row["nid"];
-				}
-				$val = isset($_POST["sales_specify"]) ? $_POST["sales_specify"] : '';
-				if (!empty($val)) $sql_param = 'sales_specify="'.$val.'"';
-			}
-			if (!empty($sql_param) && $nid != -1) {
-				$sql = 'UPDATE '.$table.' SET '.$sql_param.' WHERE nid='.$nid.';';
-				if ($db->execute($link, $sql, $ret_msg) > 0) {}
-			}
-
-			$fields = "sid,create_date,member_sid";
-			$values = '"'.$uid.'",NOW()'.',"'.$member_id.'"';
-			for ($i = 0; $i < count($column_info); $i++) {
-				$com = $column_info[$i];
-
-				$field    = $com[$g_fldidx_name];
-				$name     = $com[$g_fldidx_comment];
-				$show     = ($com[$g_fldidx_show]         == "true");
-				$hidden   = ($com[$g_fldidx_showbuthide]  == "true");
-				$search   = ($com[$g_fldidx_srch]         == "true");
-				$lockedit = ($com[$g_fldidx_lockedit]     == "true");
-				if ($show) {
-					$val = isset($_POST[$field]) ? $_POST[$field] : '';
-					if (!empty($val)) {
-						if (strEndWith($field, '_date')) { // 日期格式標準化
-							$val = get24HourFormat($val);
-						}
-						if (!empty($val)) {
-							$fields .= (strlen($fields) > 0) ? "," : ""; $fields .= $field;
-							$values .= (strlen($values) > 0) ? "," : ""; $values .= '"'.$val.'"';
-						}
-					} else {
-						if ($field == "avalible") {
-							$fields .= (strlen($fields) > 0) ? "," : ""; $fields .= $field;
-							$values .= (strlen($values) > 0) ? "," : ""; $values .= '"Y"';
-						} else if (strEndWith($field, '_date')) {
-							$fields .= (strlen($fields) > 0) ? "," : ""; $fields .= $field;
-							$values .= (strlen($values) > 0) ? "," : ""; $values .= "NOW()";
-						}
-					}
-				}
-			}
-
-			$ret_msg = "";
-			$sql = 'INSERT INTO '.$table.' ('.$fields.') VALUES ('.$values.');';
-			if ($db->execute($link, $sql, $ret_msg) > 0) {
-				$data = result_message("true", "0x0200", "新增 $caption 成功", $null_array);
-				$msg_detail = get_error_symbol($data["code"])." query result :".$data["code"]." ".$data["responseMessage"];
-				$db->saveLog($link, $member_id, $who_call.' 呼叫 api', $API_name, $data["responseMessage"], $msg_detail);
-			} else {
-				$null_array["err"] = $ret_msg;
-				$data    = result_message("false", "0x0206", "新增 $caption 失敗", $null_array);
-				$msg_detail = get_error_symbol($data["code"])." query result :".$data["code"]." ".$data["responseMessage"];
-				$db->saveLog($link, $member_id, $who_call.' 呼叫 api', $API_name, $data["responseMessage"], $msg_detail);
-			}
 		}
 		return $data;
 	}
@@ -4112,122 +3596,7 @@
 		}
 		return $data;
 	}
-	function modifyPdctClass($API_name, $who_call, $caption, $remote_ip, $member_id, $pdctclass_layer, $class_title, &$class_sid, &$parent_sid)
-	{
-		$ret = 0;
-		$class_sid = ""; $chk_data = "";
-		$data = array();
-		
-		$table = sprintf('info_productkind%02d', $pdctclass_layer);
-
-		// 返回-參數不齊全
-		// if ($skip) {
-		// 	$empty_fields_zhtw = "";
-		// 	for ($i = 0; $i < count($column_info); $i++) {
-		// 		$com = $column_info[$i];
-		// 		if (stripos($empty_fields, $com[$g_fldidx_name]) != false) {
-		// 			$empty_fields_zhtw.= (empty($empty_fields_zhtw)) ? "" : ",";
-		// 			$empty_fields_zhtw.= $com[$g_fldidx_comment];
-		// 		}
-		// 	}
-		// 	$ret_str= "新增 [ $caption ] 資料異常，API 參數不全!「 $empty_fields_zhtw 」不可為空值";
-		// 	$data = result_message("false", "0x0206", $ret_str, $null_array);
-		// 	return $data;
-		// }
-    	$db = new CXDB($remote_ip);
-		try {
-			$data = $db->connect($link, $member_id, "");
-			if ($data["status"] == "true") {
-				$column_info = $db->getTableColumnComments($link, $table);
-
-				if (!empty($class_title)) $chk_data.= " AND name='".$class_title."'";
-				
-				// 現有符合收件資料
-				$nid = -1;
-				$result = $db->getData($link, $table, "", "*", $chk_data);
-				if (!is_null($result) && mysqli_num_rows($result) > 0) {
-					if ($row = mysqli_fetch_array($result)) {
-						$nid	   = $row["nid"];
-						$class_sid = $row["sid"];
-						if ($pdctclass_layer > 1) {
-							$parent_sid = $row["parent_sid"];
-						}
-						$parent_sid = $class_sid;
-						$ret = 3;
-					}
-				} else {
-					// 新增
-        			$class_sid = getSidSimple($table, $member_id, "PDC");
-					$data = insertPdctClass($who_call, $API_name, $caption, $remote_ip, $link, $db, $table, $class_sid, $member_id, $column_info, $class_title, $parent_sid);
-					$ret = ($data["status"] == "true") ? 1 : 2;
-					if ($ret == 1) {
-						$parent_sid = $class_sid;
-					}
-				}
-			}
-		} catch (Exception $e) {
-			$ret_str = '新增 '.$caption.' 異常 !';
-			$data = result_message("true", "0x0207", $ret_str."Except error:".$e->getMessage(), "");
-		} finally {
-			$data_close_conn = close_connection_finally($link, $remote_ip, $member_id);
-		}
-		return $ret;
-	}
 	
-	function insertPdctClass($who_call, $API_name, $caption, $remote_ip, $link, $db, $table, $uid, $member_id, $column_info, $class_title, $parent_sid)
-	{
-		global $g_fldidx_name, $g_fldidx_comment, $g_fldidx_preholder, $g_fldidx_length, $g_fldidx_show, $g_fldidx_showbuthide, $g_fldidx_lockedit, $g_fldidx_srch;
-		
-		$data = array(); $null_array = array();
-		$fields = "sid,member_sid";
-		$values = '"'.$uid.'","'.$member_id.'"';
-		for ($i = 0; $i < count($column_info); $i++) {
-			$com = $column_info[$i];
-
-			$field    = $com[$g_fldidx_name];
-			$name     = $com[$g_fldidx_comment];
-			$show     = ($com[$g_fldidx_show]         == "true");
-			$hidden   = ($com[$g_fldidx_showbuthide]  == "true");
-			$search   = ($com[$g_fldidx_srch]         == "true");
-			$lockedit = ($com[$g_fldidx_lockedit]     == "true");
-			if ($show) {
-				$val = isset($_POST[$field]) ? $_POST[$field] : '';
-				if ($field == "name"	  ) $val = $class_title;
-				if ($field == "parent_sid") $val = $parent_sid ;
-				if (!empty($val)) {
-					if (strEndWith($field, '_date')) { // 日期格式標準化
-						$val = get24HourFormat($val);
-					}
-					if (!empty($val)) {
-						$fields .= (strlen($fields) > 0) ? "," : ""; $fields .= $field;
-						$values .= (strlen($values) > 0) ? "," : ""; $values .= '"'.$val.'"';
-					}
-				} else {
-					if ($field == "avalible") {
-						$fields .= (strlen($fields) > 0) ? "," : ""; $fields .= $field;
-						$values .= (strlen($values) > 0) ? "," : ""; $values .= '"Y"';
-					} else if (strEndWith($field, '_date')) {
-						$fields .= (strlen($fields) > 0) ? "," : ""; $fields .= $field;
-						$values .= (strlen($values) > 0) ? "," : ""; $values .= "NOW()";
-					}
-				}
-			}
-		}
-		$operate_str = "新增";
-		$ret_msg = "";
-		$sql = 'INSERT INTO '.$table.' ('.$fields.') VALUES ('.$values.');';
-		if ($db->execute($link, $sql, $ret_msg) > 0) {
-			$data = result_message("true", "0x0200", $operate_str." $caption 資訊成功", $null_array);
-			$msg_detail = get_error_symbol($data["code"])." query result :".$data["code"]." ".$data["responseMessage"];
-			$db->saveLog($link, $member_id, $who_call.' 呼叫 api', $API_name, $data["responseMessage"], $msg_detail);
-		} else {
-			$null_array["error"   ] = $ret_msg;
-			$data    = result_message("false", "0x0206", $operate_str." $caption 失敗", $null_array);
-			$msg_detail = get_error_symbol($data["code"])." query result :".$data["code"]." ".$data["responseMessage"];
-			$db->saveLog($link, $member_id, $who_call.' 呼叫 api', $API_name, $data["responseMessage"], $msg_detail);
-		}
-		return $data;
-	}
 	
     function getPdctSidViaModelSid($member_id, $model_sid)
     {

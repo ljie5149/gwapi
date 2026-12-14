@@ -115,7 +115,8 @@
 			$ret = ($val > -1) ? " AND ".$column_name.$method_flag."".$val."" : "";
 			if (empty($ret)) $ret = (!empty($default_str)) ? $default_str : "";
 		} else {
-			$ret = ($val != "") ? " AND ".$column_name.$method_flag."'".$val."'" : "";
+			// 值放在單引號內，先跳脫（防 SQL injection；連線字元集為 utf8，addslashes 足夠）
+			$ret = ($val != "") ? " AND ".$column_name.$method_flag."'".addslashes((string)$val)."'" : "";
             if (empty($ret)) $ret = (!empty($default_str)) ? "'".$default_str."'" : "";
 		}
 		return $ret;
@@ -128,7 +129,8 @@
 			if (empty($ret)) $ret = (!empty($default_str)) ? $default_str : "";
 		} else {
 			$ret = ($first || $val == "" || $val == null) ? "" : " AND ";
-			$ret .= ($val != "" && $val != null) ? $column_name.$method_flag."'".$val."'" : "";
+			// 值放在單引號內，先跳脫（防 SQL injection；連線字元集為 utf8，addslashes 足夠）
+			$ret .= ($val != "" && $val != null) ? $column_name.$method_flag."'".addslashes((string)$val)."'" : "";
             if (empty($ret)) $ret = (!empty($default_str)) ? "'".$default_str."'" : "";
 		}
 		return $ret;
@@ -415,7 +417,9 @@
 			// Set a filename for the image (you can use any name you like)
 			$array_filename = explode('.', $file_name);
 			$filename_ext = $array_filename[count($array_filename) - 1];
-			$filename = $file_title.$uid.'.'.$filename_ext;
+			// 安全檢查：限制副檔名與儲存路徑，避免上傳可執行檔或寫到其他目錄
+			if (!sec_allowed_ext($filename_ext, 'attachment') || !sec_is_safe_rel_path($path)) return "";
+			$filename = sec_code($file_title).sec_code($uid).'.'.$filename_ext;
 			// echo $root_path.$path.$filename;
 
 			// 只針對需轉換的格式
@@ -442,7 +446,9 @@
 			// Set a filename for the image (you can use any name you like)
 			$array_filename = explode('.', $file_name);
 			$filename_ext = $array_filename[count($array_filename) - 1];
-			$filename = $file_title.$uid.'.'.$filename_ext;
+			// 安全檢查：限制副檔名與儲存路徑，避免上傳可執行檔或寫到其他目錄
+			if (!sec_allowed_ext($filename_ext, 'attachment') || !sec_is_safe_rel_path($path)) return "";
+			$filename = sec_code($file_title).sec_code($uid).'.'.$filename_ext;
 			// echo $root_path.$path.$filename;
 
 			// Save the binary data to a file on your server
@@ -466,8 +472,9 @@
 			$array_filename = explode('.', $file_name);
 			$filename_ext = $array_filename[count($array_filename) - 1];
 
-			// 強制副檔名為 pdf（避免傳進來不是 .pdf）
-			$filename = $file_title.$uid.'.'.$filename_ext;
+			// 安全檢查：限制副檔名與儲存路徑，避免上傳可執行檔或寫到其他目錄
+			if (!sec_allowed_ext($filename_ext, 'attachment') || !sec_is_safe_rel_path($path)) return "";
+			$filename = sec_code($file_title).sec_code($uid).'.'.$filename_ext;
 			// echo $filename."\n";
 
 			// Save the binary data to a file on your server

@@ -1,6 +1,7 @@
 <?php
     header('Content-Type: application/json');
     include("./../common/entry.php");
+    sec_require_login_json(); // 後台 API：必須先登入（弱掃 M-01）
 
     global $g_ProjectName, $g_Copyright, $g_sidemenu_idx, $g_db_table, $g_xlsx_out_path, $g_export_max;
     global $g_fldidx_name, $g_fldidx_show, $g_fldidx_comment;
@@ -29,7 +30,12 @@
 
     try {
         $data = $db->connect($link, $member_id, "");
-        if (($data["status"] ?? '') === "true") {
+        if (($data["status"] ?? '') === "true"
+            && (!sec_is_valid_table($link, $table) || !sec_is_safe_filename($file_name)
+                || ($sort !== '' && !sec_is_sort_list($sort)))) {
+            // 資料表必須實際存在、排序只能是欄位名稱、檔名不可含路徑（防 SQL injection 與路徑穿越）
+            $data = result_message("false", "0x0206", "匯出Excel資料 [{$caption}] 異常，API 參數不全!", '');
+        } else if (($data["status"] ?? '') === "true") {
 
             // 3. 取得預設設備名稱清單 (僅查詢必要欄位，並用 implode 簡化字串拼接)
             $default_devices = array();

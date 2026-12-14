@@ -1,0 +1,2 @@
+# 弱掃 gwapi M-07：log 目錄只供伺服器內部讀寫，禁止任何 HTTP 存取（含執行 PHP）
+Require all denied

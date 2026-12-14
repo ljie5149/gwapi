@@ -92,6 +92,9 @@
             setcookie('acc_name', rawurlencode($acc_name), $cookie_options); // 避免中文姓名在 Cookie 亂碼
             setcookie('user_role', $user_role, $cookie_options);
 
+            // 登入身分以伺服器端 session 為準（上面的 cookie 僅保留相容，不再用於權限判斷）
+            sec_login_user($acc_id, $acc_name, $user_role);
+
             echo json_encode([
                 "status"  => "true",
                 "message" => "登入成功！",

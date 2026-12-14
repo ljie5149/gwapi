@@ -1,6 +1,7 @@
 <?php
     header('Content-Type: application/json');
     include("./../common/entry.php");
+    sec_require_login_json(); // 後台 API：必須先登入（弱掃 M-01）
 
     global $g_xlsx_in_path, $g_fldidx_name, $g_fldidx_comment;
 
@@ -18,6 +19,9 @@
             echo json_encode(result_message("false", "0x0201", "資料庫連線失敗", ""), JSON_UNESCAPED_UNICODE);
             return;
         }
+
+        // 資料表必須實際存在（防 SQL injection）；不存在時視同參數不全
+        if (!empty($table) && !sec_is_valid_table($link, $table)) $table = '';
 
         if (empty($member_id) || empty($table) || (empty($_FILES['file']) && empty($_POST['base64_file']))) {
             $ret_str = "匯入Excel資料 [{$caption}] 異常，API 參數不全!";
@@ -164,10 +168,10 @@
 
                 $data_map[$field] = $final_val;
                 $insert_fields[] = "`{$field}`";
-                $insert_values[] = "'" . addslashes($final_val) . "'";
+                $insert_values[] = "'" . sec_sql($link, $final_val) . "'";
 
                 if ($field !== 'created_at' && $field !== 'sid') {
-                    $update_pairs[] = "`{$field}` = '" . addslashes($final_val) . "'";
+                    $update_pairs[] = "`{$field}` = '" . sec_sql($link, $final_val) . "'";
                 }
             }
 
@@ -179,7 +183,7 @@
             }
 
             // 檢查該資產序號是否已存在
-            $check_sql = "SELECT id, sid FROM `{$table}` WHERE asset_no = '" . addslashes($asset_no) . "' LIMIT 1;";
+            $check_sql = "SELECT id, sid FROM `{$table}` WHERE asset_no = '" . sec_sql($link, $asset_no) . "' LIMIT 1;";
             $check_res = $db->query($link, $check_sql);
 
             $ret_msg = "";
@@ -196,7 +200,7 @@
                     $update_cnt++;
                     // 記錄變更 Log
                     $log_sql = "INSERT INTO log_device (device_id, sid, asset_no, action_type, change_data, action_user, action_ip, action_note, created_at, updated_at) 
-                                VALUES ('{$existing_id}', '{$existing_sid}', '" . addslashes($asset_no) . "', 'UPDATE', '" . addslashes(json_encode($data_map, JSON_UNESCAPED_UNICODE)) . "', '{$member_id}', '{$remote_ip}', 'Excel 批次匯入更新', NOW(), NOW());";
+                                VALUES ('{$existing_id}', '{$existing_sid}', '" . sec_sql($link, $asset_no) . "', 'UPDATE', '" . sec_sql($link, json_encode($data_map, JSON_UNESCAPED_UNICODE)) . "', '" . sec_sql($link, $member_id) . "', '" . sec_sql($link, $remote_ip) . "', 'Excel 批次匯入更新', NOW(), NOW());";
                     $db->execute($link, $log_sql, $ret_msg);
                 } else {
                     $fail_cnt++;
@@ -216,7 +220,7 @@
                     $insert_cnt++;
                     // 記錄變更 Log
                     $log_sql = "INSERT INTO log_device (device_id, sid, asset_no, action_type, change_data, action_user, action_ip, action_note, created_at, updated_at) 
-                                VALUES ('{$new_id}', '{$data_map['sid']}', '" . addslashes($asset_no) . "', 'INSERT', '" . addslashes(json_encode($data_map, JSON_UNESCAPED_UNICODE)) . "', '{$member_id}', '{$remote_ip}', 'Excel 批次匯入新增', NOW(), NOW());";
+                                VALUES ('{$new_id}', '{$data_map['sid']}', '" . sec_sql($link, $asset_no) . "', 'INSERT', '" . sec_sql($link, json_encode($data_map, JSON_UNESCAPED_UNICODE)) . "', '" . sec_sql($link, $member_id) . "', '" . sec_sql($link, $remote_ip) . "', 'Excel 批次匯入新增', NOW(), NOW());";
                     $db->execute($link, $log_sql, $ret_msg);
                 } else {
                     $fail_cnt++;
