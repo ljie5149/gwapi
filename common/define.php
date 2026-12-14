@@ -42,7 +42,7 @@
 	$g_passport_require_https 	= true;		// 非 HTTPS 呼叫 JTG_passport 一律拒絕（本機 127.0.0.1 例外）
 	$g_passport_max_fail 		= 10;		// 同一 IP 或 MAC 在時間窗內失敗次數上限
 	$g_passport_fail_window_min = 15;		// 失敗次數計算時間窗（分鐘）
-	$g_accept_legacy_token 		= true;		// 過渡期仍接受 JTG_exhancetoken 舊 token；所有用戶端更新後改為 false
+	$g_accept_legacy_token 		= true;		// 是否接受 JTG_exhancetoken 發的 token。後台網頁 getGoldenKey() 仍使用它，必須保持 true
 
 	// 系統參數
 	// -----------------------------------------------------------------------------------------------------------------
