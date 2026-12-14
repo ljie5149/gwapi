@@ -5,8 +5,9 @@ info:
     JTG 系統 API OpenAPI 3.0 規範說明。
     
     ### 🔑 金鑰換取與身份驗證流程
-    1. 換取 Token: 呼叫 POST /JTG_exhanceToken.php，帶入 api_key
-       * 預設 Key: PRJFy9bRrZZbO2CtpMJN6IcOffu5ODscEp8sknwEoRsIr2kPFOu5ru96ovaJFW2d
+    1. 換取 Token（擇一）:
+       * JtgHealth 用戶端：呼叫 POST /JTG_passport.php，帶入諾歐 pcLogin 的帳號、密碼與 MAC
+       * 後台系統：呼叫 POST /JTG_exhanceToken.php，帶入 api_key（金鑰請向系統管理者索取，不寫在文件中）
     2. 使用 Token: 後續 API 於 Header 帶入 Authorization: Bearer <sso_token> 或於 Body/Query 帶 sso_token
   version: 1.0.0
 servers:
@@ -201,6 +202,44 @@ security:
   - BearerAuth: []
 
 paths:
+  /api/JTG_passport:
+    post:
+      summary: 以諾歐帳密換取 Token (JTG_passport)
+      description: |
+        gwapi 以伺服器端設定的諾歐網址呼叫 pcLogin 驗證帳號、密碼與 MAC，通過後發出 sso_token。
+        只接受 HTTPS；同一 IP 或 MAC 失敗次數過多會暫停。帳密不保存。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - account
+                - password
+                - pc_authorization
+              properties:
+                account:
+                  type: string
+                  description: 諾歐帳號
+                password:
+                  type: string
+                  description: 諾歐密碼
+                pc_authorization:
+                  type: string
+                  description: PC 的 MAC 位址（諾歐白名單）
+                app_version:
+                  type: string
+                  description: JtgHealth 版本
+      responses:
+        '200':
+          description: 回傳 data.sso_token、data.type（Bearer）、data.expires_in（秒）；失敗時 code 為 0x0204、0x0205 或 0x0206
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+
   /api/JTG_exhancetoken:
     post:
       summary: Token 交換 (JTG_exhanceToken)
