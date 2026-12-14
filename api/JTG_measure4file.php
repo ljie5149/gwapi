@@ -182,19 +182,29 @@
                 // 根據 SID 檢查資料是否存在
                 $exist_data = null; $dataExists = false;
                 if (!empty($measure_no) && !empty($asset_no)) {
-                    $Where_Fields = "";
-                    $Where_Fields .= merge_sql_string_if_not_empty2('tester_identifier', $tester_identifier);
-                    $Where_Fields .= merge_sql_string_if_not_empty2('tester_work_id', $tester_work_id);
-                    $Where_Fields .= merge_sql_string_if_not_empty2('tester_name', $tester_name);
-                    $Where_Fields .= merge_sql_string_if_not_empty2('tester_age', $tester_age);
-                    $Where_Fields .= merge_sql_string_if_not_empty2('tester_height', $tester_height);
-                    $chk_sql = "SELECT * FROM `$tableMain` WHERE facility_id = ? 
-                                    AND measure_no = ? AND asset_no = ? AND machine_model = ? ".$Where_Fields."
-                                    LIMIT 1";
+                    // 弱掃 S-01：受測者條件改用佔位符綁定，不再把值串進 SQL（條件與原本相同：值非 null 且非空字串才加入）
+                    $chk_types  = "isss";
+                    $chk_params = [$facility_id, $measure_no, $asset_no, $machine_model];
+                    // SQL 文字只由固定字串組成；使用者輸入只放進 $chk_params
+                    $chk_sql = "SELECT * FROM `data_measure` WHERE facility_id = ? 
+                                    AND measure_no = ? AND asset_no = ? AND machine_model = ?";
+                    $chk_cond = [
+                        [" AND `tester_identifier` = ?", $tester_identifier],
+                        [" AND `tester_work_id` = ?",    $tester_work_id],
+                        [" AND `tester_name` = ?",       $tester_name],
+                        [" AND `tester_age` = ?",        $tester_age],
+                        [" AND `tester_height` = ?",     $tester_height],
+                    ];
+                    foreach ($chk_cond as $chk_item) {
+                        if ($chk_item[1] === null || (string)$chk_item[1] === '') continue;
+                        $chk_sql      .= $chk_item[0];
+                        $chk_types    .= "s";
+                        $chk_params[]  = (string)$chk_item[1];
+                    }
+                    $chk_sql .= " LIMIT 1";
                     $chk_stmt = mysqli_prepare($link, $chk_sql);
                     if ($chk_stmt) {
-                        mysqli_stmt_bind_param($chk_stmt, "isss", $facility_id, 
-                                                $measure_no, $asset_no, $machine_model);
+                        mysqli_stmt_bind_param($chk_stmt, $chk_types, ...$chk_params);
                         mysqli_stmt_execute($chk_stmt);
                         $chk_res = mysqli_stmt_get_result($chk_stmt);
                         if ($chk_res && mysqli_num_rows($chk_res) > 0) {
