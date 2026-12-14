@@ -41,7 +41,6 @@
 	include("api_core.php");
     include("accessdb.php");
     include("author_define.php");
-    include("mailCore.php");
 	/**
 	 * 從 remark 解析左右眼狀態
 	 * 支援：
@@ -1541,54 +1540,6 @@
 			if ($data_close_conn["status"] == "false") $data = $data_close_conn;
 		}
 		return $data;
-	}
-	function sendFCM($fcm_token, $FCM_title, $FCM_content, $FCM_extra)
-	{
-		global $g_notify_apiurl;
-
-		$FCM_url = $g_notify_apiurl;
-		$fcmresult = "";
-		if (!empty($FCM_extra)) {
-			$fields = array(
-				'to' 		   => $fcm_token,
-				"notification" => [
-									"body"  	   => $FCM_content,
-									"title" 	   => $FCM_title,
-									"icon"  	   => "ic_launcher",
-									"sound" 	   => "default",
-									"click_action" => $FCM_extra,
-				],
-			);
-		} else {
-			$fields = array(
-				'to' 		   => $fcm_token,
-				"notification" => [
-									"body" 	=> $FCM_content,
-									"title" => $FCM_title,
-									"icon"  => "ic_launcher",
-									"sound" => "default",
-				],
-			);
-		}
-		
-		$headers = array(
-			'Authorization: key=AAAAADrsV1M:APA91bEH_dSnFD_CtG2z4UyJo8kQSG5fziwYmyxQJeftr-PcLOPe_xoMhWxLIa-B9wn078EDTl-A3S8eZcExy49xdXxAGSMGA3QNbPZKBAI73jcstgdT77b8DspUmeFR59JD8QaABO1C',
-			'Content-Type: application/json',
-		);
-		for ($i = 0; $i < 3; $i++) {
-			$ch = curl_init();
-			curl_setopt($ch, CURLOPT_URL			, $FCM_url				);
-			curl_setopt($ch, CURLOPT_POST			, true					);
-			curl_setopt($ch, CURLOPT_HTTPHEADER		, $headers				);
-			curl_setopt($ch, CURLOPT_RETURNTRANSFER	, true					);
-			curl_setopt($ch, CURLOPT_SSL_VERIFYPEER	, false					);
-			curl_setopt($ch, CURLOPT_POSTFIELDS		, json_encode($fields)	);
-			$fcmresult = curl_exec($ch);
-			
-			curl_close($ch);	
-			if (strlen($fcmresult) > 2) break;							
-		}
-		return (strlen($fcmresult) > 2);
 	}
 	// 顯示過長資料，則使用縮略文字
 	function getShortText4Show($str, $max_len = 20)
@@ -4307,57 +4258,6 @@
         return $product_sid;
     }
 
-    // function
-    function getData4WantSendMessage($who_call, $api_name, $db_private, $link, $remote_ip, 
-									$msg_sid, $message, $member_id, $conferenceroom_sid, &$ret_fcm_msg)
-    {
-		$func = 'getData4WantSendMessage';
-        $fcm = new CXFCM($remote_ip);
-        $sql = "SELECT a.*, b.name AS receiver, b.fcm_token, c.name AS group_name, c.msg_title, d.name AS sender, d.head_img AS sender_img FROM data_memberinconferenceroom AS a
-                    JOIN data_member AS b ON b.sid = a.member_sid
-					JOIN data_conferenceroom AS c ON c.sid = a.conferenceroom_sid
-                    LEFT JOIN data_member AS d ON d.mid = '$member_id'
-                WHERE a.conferenceroom_sid = '$conferenceroom_sid' AND (b.fcm_token IS NOT NULL AND b.fcm_token <> '');";
-		// echo $sql;
-		
-        // 替換所有的html換行符號
-        $new_message = str_replace("<br>", "\n", $message);
-        if ($result = mysqli_query($link, $sql)) {
-            if (!is_null($result) && mysqli_num_rows($result) > 0) {
-                while ($row = mysqli_fetch_assoc($result)) {
-					$title = $row['msg_title'];
-					$notification_token = $row['fcm_token'];
-					$sender = $row['sender'];
-					$sender_img = $row['sender_img'];
-					$group_name = $row['group_name'];
-
-					// echo "$title, $notification_token";
-					// return;
-					if (strlen($notification_token) > 0 && strtolower($notification_token) != "null") {
-                    	$fcm->sendMessage($who_call, $api_name, $db_private, $link, $member_id, $sender, $sender_img, $group_name, $msg_sid, $notification_token, $title, "$sender :$new_message", $ret_fcm_msg);
-					}
-                }
-            } else {
-				$data_input['avalible'] = "C"; $ret_msg = ""; $sql_msg = "";
-				// echo "Not found $sql";
-				$effect_row = $db_private->modifyNotify($link, $msg_sid, $remote_ip, $data_input, $func, $ret_msg, $sql_msg);
-			}
-        } else {
-
-		}
-    }
-
-    // function
-    function directSendFcmMessage($who_call, $api_name, $db_private, $link, $remote_ip, 
-								$msg_sid,
-								$title, $message, $sender_img,
-								$group_name,
-								$notification_token, $member_id, $conferenceroom_sid, &$ret_fcm_msg)
-    {
-		$func = 'directSendFcmMessage';
-        $fcm = new CXFCM($remote_ip);
-        $fcm->sendMessage($who_call, $api_name, $db_private, $link, $member_id, $member_id, $sender_img, $group_name, $msg_sid, $notification_token, $title, "$conferenceroom_sid;;$group_name;;$member_id;;$sender_img;;$member_id;;$message", $ret_fcm_msg);
-    }
 	function JTG_updateConstruction($API_name, $who_call, $remote_ip, $link, $db, $sid, $member_id, $input, $column_info, $caption)
 	{
 		global $g_fldidx_name, $g_fldidx_comment, $g_fldidx_preholder, $g_fldidx_length, $g_fldidx_show, $g_fldidx_showbuthide, $g_fldidx_lockedit, $g_fldidx_srch;
