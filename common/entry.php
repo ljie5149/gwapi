@@ -78,6 +78,7 @@
 
 		return $result;
 	}
+	
 	function parse_inbody_binary_to_payloads($file_binary, $param_data, &$errMsg) {
 		$payloads = array();
 
@@ -270,12 +271,12 @@
 					"measured_at"     => $formattedTime,
 					"extra_data"      => array(
 						array("tag" => "body_fat",      "value" => $bodyFat),
-						// array("tag" => "muscle_mass",   "value" => $muscleMass),
-						// array("tag" => "bone_mass",     "value" => $boneMass),
-						// array("tag" => "visceral_fat",  "value" => $visceralFat),
-						// array("tag" => "body_water",    "value" => $bodyWater),
-						// array("tag" => "bmr",           "value" => $bmr),
-						// array("tag" => "metabolic_age", "value" => $age)
+						//array("tag" => "muscle_mass",   "value" => $muscleMass),
+						//array("tag" => "bone_mass",     "value" => $boneMass),
+						//array("tag" => "visceral_fat",  "value" => $visceralFat),
+						//array("tag" => "body_water",    "value" => $bodyWater),
+						//array("tag" => "bmr",           "value" => $bmr),
+						//array("tag" => "metabolic_age", "value" => $age)
 					)
 				);
 
@@ -664,12 +665,11 @@
 			} elseif ($model_name == "KR_RM_CL") { // 驗光機
 				$optometry_dt = DateTime::createFromFormat('Y_m_d A h:i', $raw_time);
 				$formatted_time = $optometry_dt ? $optometry_dt->format('Y-m-d H:i:s') : $formatted_time;
-				$remark_l = "";
-				$remark_r = "";
 				$eye      = parseEyeRemark($param_data['remark'] ?? '');
 				$remark_l = $eye['left'];   // 裸視
 				$remark_r = $eye['right'];  // 矯正
-                JTG_wh_log('ANALYZE', "remark_l :$remark_l, remark_r :$remark_r", "sys", "neo");
+                		JTG_wh_log('ANALYZE', "remark_l :$remark_l, remark_r :$remark_r", "sys", "neo");
+
 				$payload = array(
 					"gatewayToken"	  => ($param_data['gateway_token'] ?? $device_data['gateway_token'] ?? ""),
 					"barcode"         => ($param_data['barcode'] ?? $device_data['PatientID'] ?? ""),
@@ -1023,7 +1023,7 @@
                 $api_url = "http://hms25.share-hope.com/api/api/backstage/health-examinations";
                 
 				$gatewayToken = generate_gateway_token($err_msg, $account, $facility_id, $gateway_token, $public_key, $timestamp);
-				// echo "err_msg :$err_msg, gatewayToken :$gatewayToken\n\n";
+//				 echo "err_msg :$err_msg, gatewayToken :$gatewayToken\n\n";
 
 				// 設定 Request Headers (包含必填的 X-Gateway-Token)
                 $headers = array(
@@ -1034,6 +1034,7 @@
 				// echo json_encode($headers);
 				// echo "\n\n";
 				// echo json_encode($payload);
+
     			JTG_wh_log('127.0.0.1', json_encode($payload), "sys", "neo");
 
                 // 1. 執行 API 呼叫 (請確認 callAPI 支援傳入 headers 陣列)

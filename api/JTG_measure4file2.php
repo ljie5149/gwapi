@@ -46,9 +46,9 @@
 
     // 2. 解析 Request Payload (純讀取 $_POST)
     $src_data = $_POST;
-
     $json_param = json_encode($src_data, JSON_UNESCAPED_UNICODE);
     JTG_wh_log($remote_ip, $json_param, "sys", $API_name);
+
     if (empty($src_data) && empty($_FILES)) {
         $data = result_message("false", "0x0200", "Invalid or empty Request parameters", $null_array);
         echo json_encode($data, JSON_UNESCAPED_UNICODE);
