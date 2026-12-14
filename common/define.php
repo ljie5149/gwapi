@@ -36,16 +36,20 @@
 	// 檔案位置：DOCUMENT_ROOT 的上一層 /gwapi_secret.php，內容：<?php return ['g_k' => '新 key'];
 	// 檔案不存在時沿用舊 key（舊版 JtgHealth 寫死的值，已外流）；正式機換 key 後即可刪除下面的舊值
 	$g_k 	= 'PRJFy9bRrZZbO2CtpMJN6IcOffu5ODscEp8sknwEoRsIr2kPFOu5ru96ovaJFW2d';
+	// 弱掃 S-01：諾歐上傳用的 gateway token（$g_gateway_token）也改從同一個設定檔讀取，原始碼不再保留
+	// 設定檔內容：<?php return ['g_gateway_token' => '諾歐提供的值', 'g_k' => '新 key（換 key 後才需要）'];
+	// 設定檔不存在或缺少 g_gateway_token 時為空字串，上傳到諾歐會失敗並寫入 PHP error log
+	$g_gateway_token = '';
 	if (!empty($_SERVER["DOCUMENT_ROOT"])) {
 		$g_secret_file = dirname(rtrim($_SERVER["DOCUMENT_ROOT"], '/\\')) . '/gwapi_secret.php';
 		if (is_file($g_secret_file)) {
 			$g_secret = include $g_secret_file;
 			if (is_array($g_secret) && !empty($g_secret['g_k'])) $g_k = (string)$g_secret['g_k'];
+			if (is_array($g_secret) && !empty($g_secret['g_gateway_token'])) $g_gateway_token = (string)$g_secret['g_gateway_token'];
 			unset($g_secret);
 		}
 	}
-
-	$g_gateway_token = "8f3d9a1e2b4c7f0a5e8d9c2b1a3f4e5d";
+	if ($g_gateway_token === '') error_log('gwapi: g_gateway_token 未設定，請檢查 web 根目錄上一層的 gwapi_secret.php');
 
 	// JTG_passport（弱掃第 2 階段）：JtgHealth 以諾歐 pcLogin 帳密換取 sso_token
 	// 諾歐 API 網址必須與 JtgHealth app.ini 的 NEO 相同；只能在伺服器端設定，不接受用戶端指定
