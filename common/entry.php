@@ -8,6 +8,7 @@
 	ini_set('display_startup_errors', FALSE);
 	ini_set('log_errors', TRUE);
 	require_once dirname(__FILE__).'/security.php';
+	require_once dirname(__FILE__).'/passport.php';
 	define('EOL',(PHP_SAPI == 'cli') ? PHP_EOL : '<br />');
 	/*********************************************************/
 	/*                                                       */
@@ -1482,7 +1483,15 @@
 	}
 	function validToken4ApiUser($val, &$member_id, &$role, &$order_limit, $ori_pwd="", $skip_expire=true)
 	{
-		global $key, $g_jotangiwww, $g_token_expire_sec;
+		global $key, $g_jotangiwww, $g_token_expire_sec, $g_accept_legacy_token;
+		// 弱掃第 2 階段：JTG_passport 發出的 token（jtp_ 開頭）查 api_session，會過期、可撤銷
+		if (passport_is_token($val)) {
+			return passport_valid_token($val, $member_id);
+		}
+		// 舊版 JTG_exhancetoken 的 token；過渡期結束後把 $g_accept_legacy_token 設為 false 即停用
+		if (isset($g_accept_legacy_token) && $g_accept_legacy_token === false) {
+			return result_message("false", "0x0205", "legacy token is no longer accepted, please update the client", array());
+		}
 		$ret = false;
 		// $token = json_decode($val);
 		// $content = $token->sso_token;

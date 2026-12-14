@@ -740,3 +740,36 @@ CREATE TABLE log_pc (
 
   "account": "superuser",
   "password": "healthygwapi",
+-- =====================================================================
+-- 弱掃第 2 階段：JTG_passport（2026-12-14）
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS api_session (
+    id              INT             UNSIGNED    NOT NULL AUTO_INCREMENT     COMMENT '流水號',
+    token_hash      CHAR(64)                    NOT NULL                    COMMENT 'sso_token 的 SHA-256（不存原文）',
+    member_id       VARCHAR(20)                 NOT NULL                    COMMENT '對應 data_user.mid',
+    account         VARCHAR(100)    DEFAULT         NULL                    COMMENT '登入的諾歐帳號',
+    pc_mac          VARCHAR(50)     DEFAULT         NULL                    COMMENT 'PC MAC（諾歐白名單）',
+    facilities      TEXT            DEFAULT         NULL                    COMMENT '諾歐回傳的場站清單 JSON',
+    remote_ip       VARCHAR(50)     DEFAULT         NULL                    COMMENT '來源 IP',
+    app_version     VARCHAR(30)     DEFAULT         NULL                    COMMENT 'JtgHealth 版本',
+    created_at      DATETIME                    NOT NULL                    COMMENT '發出時間',
+    expires_at      DATETIME                    NOT NULL                    COMMENT '到期時間',
+    revoked         TINYINT(1)                  NOT NULL DEFAULT 0          COMMENT '1=已撤銷',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_token_hash (token_hash),
+    KEY idx_expires_at (expires_at),
+    KEY idx_pc_mac (pc_mac)
+) COMMENT='JTG_passport 發出的 sso_token';
+
+CREATE TABLE IF NOT EXISTS api_passport_attempt (
+    id              INT             UNSIGNED    NOT NULL AUTO_INCREMENT     COMMENT '流水號',
+    remote_ip       VARCHAR(50)     DEFAULT         NULL                    COMMENT '來源 IP（REMOTE_ADDR）',
+    pc_mac          VARCHAR(50)     DEFAULT         NULL                    COMMENT 'PC MAC',
+    account         VARCHAR(100)    DEFAULT         NULL                    COMMENT '嘗試登入的帳號',
+    success         TINYINT(1)                  NOT NULL                    COMMENT '1=成功 0=失敗',
+    reason          VARCHAR(200)    DEFAULT         NULL                    COMMENT '結果說明',
+    created_at      DATETIME                    NOT NULL                    COMMENT '嘗試時間',
+    PRIMARY KEY (id),
+    KEY idx_ip_time (remote_ip, created_at),
+    KEY idx_mac_time (pc_mac, created_at)
+) COMMENT='JTG_passport 登入嘗試紀錄（失敗次數限制）';

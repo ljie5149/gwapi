@@ -8,7 +8,7 @@
 	$g_backend_title 	= "量測後台管理系統";
 	$g_supperuser_all 	= false;
 	
-	$g_is_remote = true;
+	$g_is_remote = false;
 
 	$g_google_map_api_key = 'AIzaSyD_1YB9j-QJE91x2_73S7RA3jtOGIBoMKU';
 	
@@ -35,6 +35,14 @@
 	$g_k 	= 'PRJFy9bRrZZbO2CtpMJN6IcOffu5ODscEp8sknwEoRsIr2kPFOu5ru96ovaJFW2d';
 
 	$g_gateway_token = "8f3d9a1e2b4c7f0a5e8d9c2b1a3f4e5d";
+
+	// JTG_passport（弱掃第 2 階段）：JtgHealth 以諾歐 pcLogin 帳密換取 sso_token
+	// 諾歐 API 網址必須與 JtgHealth app.ini 的 NEO 相同；只能在伺服器端設定，不接受用戶端指定
+	$g_neo_api_url 				= 'http://hms25.share-hope.com/api/api';
+	$g_passport_require_https 	= true;		// 非 HTTPS 呼叫 JTG_passport 一律拒絕（本機 127.0.0.1 例外）
+	$g_passport_max_fail 		= 10;		// 同一 IP 或 MAC 在時間窗內失敗次數上限
+	$g_passport_fail_window_min = 15;		// 失敗次數計算時間窗（分鐘）
+	$g_accept_legacy_token 		= true;		// 過渡期仍接受 JTG_exhancetoken 舊 token；所有用戶端更新後改為 false
 
 	// 系統參數
 	// -----------------------------------------------------------------------------------------------------------------
