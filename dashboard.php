@@ -262,9 +262,10 @@
             let endDate = '';
 
             if (dateRangeVal) {
-                const splitDates = dateRangeVal.split(/\s*(?:to|~|\s)\s*/i);
-                startDate = splitDates[0] || '';
-                endDate = splitDates[1] || splitDates[0] || '';
+                // 直接取出 YYYY-MM-DD，不受區間分隔字元（" - "、"to"、"~"）影響；只選一天時起迄相同
+                const matchedDates = dateRangeVal.match(/\d{4}-\d{2}-\d{2}/g) || [];
+                startDate = matchedDates[0] || '';
+                endDate = matchedDates[1] || matchedDates[0] || '';
             }
 
             const deviceType = document.getElementById('deviceSelect').value;
