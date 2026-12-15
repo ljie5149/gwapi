@@ -933,7 +933,8 @@ paths:
           description: 成功取得會員資料
 
     post:
-      summary: 新增或更新會員資料
+      summary: 新增會員資料
+      description: 僅供新增；sid 或 account 已存在時回傳 status=false（data[].action=DUPLICATE、message「新增失敗，帳號 [...] 已存在！」），不會覆寫既有帳號。修改既有帳號請用 PATCH。
       requestBody:
         required: true
         content:

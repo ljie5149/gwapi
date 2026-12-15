@@ -454,7 +454,11 @@
                     closeModal('orgModal');
                     loadOrgMembers();
                 } else {
-                    alert('操作失敗: ' + (res.message || '未知錯誤'));
+                    // 錯誤訊息可能在 data[].message (例：帳號已存在) 或 responseMessage
+                    const itemMsg = Array.isArray(res.data)
+                        ? res.data.filter(d => d && d.message).map(d => d.message).join('\n')
+                        : '';
+                    alert('操作失敗: ' + (itemMsg || res.responseMessage || res.message || '未知錯誤'));
                 }
             } catch (err) {
                 console.error('儲存失敗:', err);
@@ -481,7 +485,7 @@
                 if (res.status === 'true') {
                     loadOrgMembers();
                 } else {
-                    alert('更新狀態失敗: ' + res.message);
+                    alert('更新狀態失敗: ' + (res.responseMessage || res.message || '未知錯誤'));
                 }
             } catch (err) {
                 console.error('更新狀態錯誤:', err);

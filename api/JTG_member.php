@@ -300,42 +300,21 @@
 
                         if ($chk_res && mysqli_num_rows($chk_res) > 0) {
                             // -----------------------------
-                            // 資料已存在 -> 執行更新 (UPDATE)
+                            // 資料已存在 -> 拒絕新增 (GW-047)
+                            // POST 僅供新增；修改既有帳號請使用 PATCH，避免以「新增」覆寫原帳號名稱/密碼
                             // -----------------------------
                             $exist_data = mysqli_fetch_assoc($chk_res);
-                            $exist_id   = $exist_data['id'];
                             mysqli_stmt_close($chk_stmt);
 
-                            // 如果有傳入密碼則重新雜湊，否則維持原密碼
-                            $password_hash = !empty($password) ? password_hash($password, PASSWORD_BCRYPT) : $exist_data['password'];
-
-                            $update_sql = "UPDATE $tableMain 
-                                           SET sid = ?, account = ?, password = ?, member_name = ?, facility_id = ?, 
-                                               role = ?, email = ?, phone = ?, status = ?, remark = ?, updated_at = NOW() 
-                                           WHERE id = ?";
-                            
-                            $up_stmt = mysqli_prepare($link, $update_sql);
-                            mysqli_stmt_bind_param($up_stmt, "ssssisssisi", 
-                                $sid, $account, $password_hash, $member_name, $facility_id, 
-                                $role_val, $email, $phone, $status, $remark, $exist_id
-                            );
-                            $exec_up = mysqli_stmt_execute($up_stmt);
-                            $affected_rows = mysqli_stmt_affected_rows($up_stmt);
-                            mysqli_stmt_close($up_stmt);
-
-                            if ($exec_up && $affected_rows >= 0) {
-                                $processed_results[] = ['id' => $exist_id, 'sid' => $sid, 'account' => $account, 'action' => 'UPDATE', 'status' => 'true'];
-
-                                // 寫入異動 Log
-                                writeMemberLog(
-                                    $link, $tableLog, $exist_id, $sid, $account, $facility_id, $role_val,
-                                    'UPDATE', ['before' => $exist_data, 'after' => $item], 
-                                    $member_id, $remote_ip, $who_call . ' 呼叫 api ' . $API_name
-                                );
-                            } else {
-                                $has_error = true;
-                                $processed_results[] = ['sid' => $sid, 'status' => 'false', 'message' => '更新失敗'];
-                            }
+                            $has_error = true;
+                            $dup_field = ($exist_data['account'] === $account) ? "帳號 [{$account}]" : "識別碼 [{$sid}]";
+                            $processed_results[] = [
+                                'sid'     => $sid,
+                                'account' => $account,
+                                'action'  => 'DUPLICATE',
+                                'status'  => 'false',
+                                'message' => "新增失敗，{$dup_field} 已存在！"
+                            ];
                         } else {
                             // -----------------------------
                             // 資料不存在 -> 執行新增 (INSERT)
