@@ -491,8 +491,10 @@
                     const idCard = parsedObj.id_card || parsedObj.person_id || row.tester_identifier || '';
                     const name = parsedObj.name || parsedObj.user_name || row.tester_name || '';
                     const empId = parsedObj.emp_id || parsedObj.staff_id || row.tester_work_id || '';
-                    const sid = row.sid || row.measure_no || '';
-                    const matchText = `${idCard} ${name} ${empId} ${sid}`.toLowerCase();
+                    // 流水號欄顯示 measure_no（健檢流水號），row.sid 為系統識別碼 (MD_xxx)；兩者皆納入比對
+                    const measureNo = row.measure_no || '';
+                    const sid = row.sid || '';
+                    const matchText = `${idCard} ${name} ${empId} ${measureNo} ${sid}`.toLowerCase();
                     if (!matchText.includes(keyword)) return false;
                 }
 
