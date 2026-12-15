@@ -774,6 +774,12 @@
         const allowDefaultDownloadAll = false;
 
         openDownloadModalBtn.addEventListener('click', function() {
+            // 查詢結果為空時優先提示無資料 (GW-022)，不再要求先勾選
+            if (!filterMeasureData || filterMeasureData.length === 0) {
+                alert('目前無可下載的資料！');
+                return;
+            }
+
             if (selectedIds.size > 0) {
                 pendingDownloadData = filterMeasureData.filter(item => selectedIds.has(String(item.id)));
                 downloadModalDesc.textContent = `您已勾選 ${pendingDownloadData.length} 筆資料，準備匯出。`;
