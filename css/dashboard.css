@@ -280,6 +280,30 @@
             cursor: default;
         }
 
+        .page-ellipsis {
+            color: #888;
+            padding: 4px 2px;
+        }
+
+        /* 頁碼選單 (資料超過 100 筆時顯示) */
+        .page-select-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-left: 12px;
+            white-space: nowrap;
+        }
+
+        .page-select {
+            padding: 3px 6px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+            color: #333;
+            background-color: #fff;
+            cursor: pointer;
+        }
+
         /* Modal 對話方塊樣式 */
         .modal-overlay {
             display: none;

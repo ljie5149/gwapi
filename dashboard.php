@@ -195,6 +195,7 @@
         // 分頁相關變數
         let currentPage = 1;        // 當前頁碼
         const PAGE_SIZE = 10;       // 每頁顯示 10 筆
+        const PAGE_SELECT_THRESHOLD = 100;  // 資料超過此筆數時，分頁區加上頁碼選單並精簡頁碼
 
         const btnRaw = document.getElementById('btnRaw');
         const btnCommon = document.getElementById('btnCommon');
@@ -897,13 +898,22 @@
                 html += `<a href="javascript:void(0)" class="page-link" onclick="goToPage(${currentPage - 1})">&larr; Previous</a>`;
             }
 
-            // 頁號按鈕
-            for (let i = 1; i <= totalPages; i++) {
-                if (i === currentPage) {
-                    html += `<a href="javascript:void(0)" class="page-link active">${i}</a>`;
-                } else {
-                    html += `<a href="javascript:void(0)" class="page-link" onclick="goToPage(${i})">${i}</a>`;
-                }
+            // 頁號按鈕：資料超過門檻時只顯示首頁、末頁與目前頁前後 2 頁，其餘以「…」省略
+            const isLargeData = totalItems > PAGE_SELECT_THRESHOLD;
+            const pageLink = (i) => (i === currentPage)
+                ? `<a href="javascript:void(0)" class="page-link active">${i}</a>`
+                : `<a href="javascript:void(0)" class="page-link" onclick="goToPage(${i})">${i}</a>`;
+
+            if (!isLargeData) {
+                for (let i = 1; i <= totalPages; i++) html += pageLink(i);
+            } else {
+                const from = Math.max(2, currentPage - 2);
+                const to = Math.min(totalPages - 1, currentPage + 2);
+                html += pageLink(1);
+                if (from > 2) html += `<span class="page-ellipsis">…</span>`;
+                for (let i = from; i <= to; i++) html += pageLink(i);
+                if (to < totalPages - 1) html += `<span class="page-ellipsis">…</span>`;
+                if (totalPages > 1) html += pageLink(totalPages);
             }
 
             // 下一頁按鈕
@@ -911,6 +921,18 @@
                 html += `<span class="page-link disabled">Next &rarr;</span>`;
             } else {
                 html += `<a href="javascript:void(0)" class="page-link" onclick="goToPage(${currentPage + 1})">Next &rarr;</a>`;
+            }
+
+            // 頁碼選單：資料超過 100 筆時顯示，可直接跳至指定頁
+            if (isLargeData) {
+                let options = '';
+                for (let i = 1; i <= totalPages; i++) {
+                    options += `<option value="${i}"${i === currentPage ? ' selected' : ''}>${i}</option>`;
+                }
+                html += `<span class="page-select-wrap">跳至第
+                            <select class="page-select" onchange="goToPage(parseInt(this.value, 10))">${options}</select>
+                            頁 / 共 ${totalPages} 頁（${totalItems} 筆）
+                         </span>`;
             }
 
             paginationContainer.innerHTML = html;
