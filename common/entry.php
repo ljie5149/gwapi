@@ -1849,7 +1849,8 @@
 		// 1. 若非登出頁檢查且權限角色為空，導回首頁
 		if (!$onlyChk4LogoutPage && empty($userrole)) {
 			$ret = "step1";
-			header("Location: ./");
+			header("Content-Type: text/html; charset=utf-8");
+			echo "<script>alert('無權限存取此頁面！'); location.href = './login.php';</script>";
 			exit;
 		}
 

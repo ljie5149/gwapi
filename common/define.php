@@ -33,7 +33,7 @@
 	$g_iv  	= "77215989@jotangi";
 	$g_token_expire_sec = 3 * 24 * 60 * 60;
 	// 弱掃 S-01：gateway key（$g_k）改從 web 根目錄外的設定檔讀取，新 key 不進原始碼
-	// 檔案位置：DOCUMENT_ROOT 的上一層 /gwapi_secret.php，內容：<?php return ['g_k' => '新 key'];
+	// 檔案位置：DOCUMENT_ROOT 的上一層 /gwapi_secret.php，內容：<?php return ['g_k' => '新 key'];  EX./var/www/html（Apache 預設）	/var/www/gwapi_secret.php ✅
 	// 檔案不存在時沿用舊 key（舊版 JtgHealth 寫死的值，已外流）；正式機換 key 後即可刪除下面的舊值
 	$g_k 	= 'PRJFy9bRrZZbO2CtpMJN6IcOffu5ODscEp8sknwEoRsIr2kPFOu5ru96ovaJFW2d';
 	// 弱掃 S-01：諾歐上傳用的 gateway token（$g_gateway_token）也改從同一個設定檔讀取，原始碼不再保留
