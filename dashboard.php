@@ -428,10 +428,11 @@
                 case "驗光機":
                     deviceColumns = [
                         { title: "次數", getVal: (p, r, idx) => idx + 1 },
-                        { title: "屈光度(L)", getVal: (p) => getExtraVal(p, 'sph_uncorrected_l') !== '-' ? getExtraVal(p, 'sph_uncorrected_l') : (p.LeftEyeTypical?.SPH ?? '-') },
-                        { title: "屈光度(R)", getVal: (p) => getExtraVal(p, 'sph_uncorrected_r') !== '-' ? getExtraVal(p, 'sph_uncorrected_r') : (p.RightEyeTypical?.SPH ?? '-') },
-                        { title: "閃光度(L)", getVal: (p) => getExtraVal(p, 'cyl_uncorrected_l') !== '-' ? getExtraVal(p, 'cyl_uncorrected_l') : (p.LeftEyeTypical?.CYL ?? '-') },
-                        { title: "閃光度(R)", getVal: (p) => getExtraVal(p, 'cyl_uncorrected_r') !== '-' ? getExtraVal(p, 'cyl_uncorrected_r') : (p.RightEyeTypical?.CYL ?? '-') },
+                        // gateway 上傳的 tag 為 sph_l/sph_r/cyl_l/cyl_r (common/entry.php)；保留舊 tag 與原始 JSON 欄位作備援
+                        { title: "屈光度(L)", getVal: (p) => getFirstExtraVal(p, ['sph_l', 'sph_uncorrected_l'], p.LeftEyeTypical?.SPH) },
+                        { title: "屈光度(R)", getVal: (p) => getFirstExtraVal(p, ['sph_r', 'sph_uncorrected_r'], p.RightEyeTypical?.SPH) },
+                        { title: "散光度(L)", getVal: (p) => getFirstExtraVal(p, ['cyl_l', 'cyl_uncorrected_l'], p.LeftEyeTypical?.CYL) },
+                        { title: "散光度(R)", getVal: (p) => getFirstExtraVal(p, ['cyl_r', 'cyl_uncorrected_r'], p.RightEyeTypical?.CYL) },
                         { title: "量測時間", getVal: (p, r) => p.measured_at || r.measure_date || '-' }
                     ];
                     break;
