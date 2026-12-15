@@ -186,7 +186,9 @@
         let currentMeasureData = []; 
         let filterMeasureData = []; 
         let debounceTimer = null;
-        let pendingDeleteBoxes = []; 
+        let pendingDeleteIds = [];
+        // 跨分頁保留的勾選項目 (存 id 字串)；重新查詢、切換頁籤時清空
+        const selectedIds = new Set();
         let pendingDownloadData = []; 
         let curTab = "Raw";
         
@@ -321,6 +323,7 @@
             const keyword = searchInput.value.trim().toLowerCase();
 
             if (!dataList || dataList.length === 0) {
+                filterMeasureData = [];
                 rawTbody.innerHTML = '<tr><td colspan="5" class="no-data">查無原始資料</td></tr>';
                 renderPagination(0);
                 return;
@@ -355,7 +358,7 @@
 
                 html += `
                     <tr>
-                        <td class="checkbox-col"><input type="checkbox" class="row-checkbox" value="${escapeHtml(row.id)}"></td>
+                        <td class="checkbox-col"><input type="checkbox" class="row-checkbox" value="${escapeHtml(row.id)}"${selectedIds.has(String(row.id)) ? ' checked' : ''}></td>
                         <td>${escapeHtml(dateOnly)}</td>
                         <td>${escapeHtml(deviceName)}</td>
                         <td>${escapeHtml(fileName)}</td>
@@ -366,6 +369,7 @@
 
             rawTbody.innerHTML = html;
             renderPagination(filteredList.length);
+            syncSelectAllState();
         }
 
         // =========================================================
@@ -457,16 +461,11 @@
                 });
                 headHtml += '</tr>';
                 commonThead.innerHTML = headHtml;
-
-                const selectAllBtn = commonThead.querySelector('.select-all');
-                if (selectAllBtn) {
-                    selectAllBtn.addEventListener('change', function() {
-                        commonTbody.querySelectorAll('.row-checkbox').forEach(cb => cb.checked = this.checked);
-                    });
-                }
+                // 全選事件改由 document 層級委派處理 (見「全選/單筆勾選」區塊)
             }
 
             if (!dataList || dataList.length === 0) {
+                filterMeasureData = [];
                 commonTbody.innerHTML = `<tr><td colspan="${totalColumns}" class="no-data">查無共通格式資料</td></tr>`;
                 renderPagination(0);
                 return;
@@ -525,7 +524,7 @@
                 } catch (e) { parsedObj = {}; }
 
                 const actualIndex = startIndex + index;
-                bodyHtml += `<tr><td class="checkbox-col"><input type="checkbox" class="row-checkbox" value="${escapeHtml(row.id)}"></td>`;
+                bodyHtml += `<tr><td class="checkbox-col"><input type="checkbox" class="row-checkbox" value="${escapeHtml(row.id)}"${selectedIds.has(String(row.id)) ? ' checked' : ''}></td>`;
                 columns.forEach(col => {
                     const val = col.getVal(parsedObj, row, actualIndex);
                     bodyHtml += `<td>${escapeHtml(String(val))}</td>`;
@@ -535,6 +534,7 @@
 
             commonTbody.innerHTML = bodyHtml;
             renderPagination(filteredList.length);
+            syncSelectAllState();
         }
 
         // =========================================================
@@ -630,12 +630,11 @@
         // =========================================================
         // 6. 批次刪除執行邏輯
         // =========================================================
-        async function executeDelete(selectedBoxes) {
+        async function executeDelete(ids) {
             let successCount = 0;
             let failCount = 0;
 
-            for (const box of selectedBoxes) {
-                const id = box.value;
+            for (const id of ids) {
                 try {
                     const response = await fetch(MEASURE_API_URL, {
                         method: 'DELETE',
@@ -713,12 +712,37 @@
             fetchMeasureData();
         });
 
-        document.querySelectorAll('.select-all').forEach(selectAll => {
-            selectAll.addEventListener('change', function() {
-                const table = this.closest('table');
-                table.querySelectorAll('.row-checkbox').forEach(cb => cb.checked = this.checked);
-            });
+        // =========================================================
+        // 全選/單筆勾選 (跨分頁)：全選 = 選取目前搜尋結果的所有分頁項目
+        // =========================================================
+        document.addEventListener('change', function(e) {
+            const target = e.target;
+            if (target.classList.contains('select-all')) {
+                selectedIds.clear();
+                if (target.checked) {
+                    filterMeasureData.forEach(item => selectedIds.add(String(item.id)));
+                }
+                document.querySelectorAll('.row-checkbox').forEach(cb => cb.checked = target.checked);
+                syncSelectAllState();
+            } else if (target.classList.contains('row-checkbox')) {
+                if (target.checked) {
+                    selectedIds.add(String(target.value));
+                } else {
+                    selectedIds.delete(String(target.value));
+                }
+                syncSelectAllState();
+            }
         });
+
+        // 依 selectedIds 更新表頭全選框：全部選取→勾選、部分選取→半選
+        function syncSelectAllState() {
+            const total = filterMeasureData.length;
+            const count = filterMeasureData.filter(item => selectedIds.has(String(item.id))).length;
+            document.querySelectorAll('.select-all').forEach(cb => {
+                cb.checked = total > 0 && count === total;
+                cb.indeterminate = count > 0 && count < total;
+            });
+        }
 
         document.getElementById('dateRangeInput').addEventListener('change', function() {
             currentPage = 1;
@@ -750,12 +774,8 @@
         const allowDefaultDownloadAll = false;
 
         openDownloadModalBtn.addEventListener('click', function() {
-            const activeTable = rawTable.style.display !== 'none' ? rawTable : commonTable;
-            const selectedBoxes = Array.from(activeTable.querySelectorAll('.row-checkbox:checked'));
-
-            if (selectedBoxes.length > 0) {
-                const selectedIds = selectedBoxes.map(cb => cb.value);
-                pendingDownloadData = currentMeasureData.filter(item => selectedIds.includes(String(item.id)));
+            if (selectedIds.size > 0) {
+                pendingDownloadData = filterMeasureData.filter(item => selectedIds.has(String(item.id)));
                 downloadModalDesc.textContent = `您已勾選 ${pendingDownloadData.length} 筆資料，準備匯出。`;
             } else {
                 if (!allowDefaultDownloadAll) {
@@ -792,15 +812,16 @@
         const deleteModalDesc = document.getElementById('deleteModalDesc');
 
         openDeleteModalBtn.addEventListener('click', function() {
-            const activeTable = rawTable.style.display !== 'none' ? rawTable : commonTable;
-            pendingDeleteBoxes = Array.from(activeTable.querySelectorAll('.row-checkbox:checked'));
+            pendingDeleteIds = filterMeasureData
+                .filter(item => selectedIds.has(String(item.id)))
+                .map(item => String(item.id));
 
-            if (pendingDeleteBoxes.length === 0) {
+            if (pendingDeleteIds.length === 0) {
                 alert('請先勾選欲刪除的資料！');
                 return;
             }
 
-            deleteModalDesc.textContent = `確定要刪除選取的 ${pendingDeleteBoxes.length} 筆資料嗎？`;
+            deleteModalDesc.textContent = `確定要刪除選取的 ${pendingDeleteIds.length} 筆資料嗎？`;
             deleteModal.style.display = 'flex';
         });
 
@@ -809,7 +830,7 @@
 
         confirmDeleteBtn.addEventListener('click', async function() {
             deleteModal.style.display = 'none';
-            await executeDelete(pendingDeleteBoxes);
+            await executeDelete(pendingDeleteIds);
         });
 
         // 登出 Modal 控制邏輯
@@ -835,7 +856,8 @@
         });
         
         function clearSelections() {
-            document.querySelectorAll('.select-all').forEach(cb => cb.checked = false);
+            selectedIds.clear();
+            document.querySelectorAll('.select-all').forEach(cb => { cb.checked = false; cb.indeterminate = false; });
             document.querySelectorAll('.row-checkbox').forEach(cb => cb.checked = false);
         }
 
@@ -882,8 +904,7 @@
         // 換頁觸發動作
         function goToPage(page) {
             currentPage = page;
-            clearSelections();
-            renderTables(curTab);
+            renderTables(curTab);   // 換頁保留勾選 (selectedIds)，由 render 時還原勾選狀態
         }
     </script>
 </body>
