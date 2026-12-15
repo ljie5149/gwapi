@@ -629,8 +629,14 @@
             if (selectAll) selectAll.checked = false;
 
             const searchLower = keyword.toLowerCase();
+            const { startDate, endDate } = getUpdateDateRange();
 
             let filteredList = currentDeviceList.filter(row => {
+                // 更新日期區間 (API 未提供日期條件，於前端依 updated_at 過濾；未曾更新者不列入)
+                if (startDate) {
+                    const updatedDate = row.updated_at ? String(row.updated_at).split(' ')[0] : '';
+                    if (!updatedDate || updatedDate < startDate || updatedDate > endDate) return false;
+                }
                 if (!keyword) return true;
                 const matchText = `${row.device_name || ''} ${row.tag || ''} ${row.asset_no || ''} ${row.sid || ''} ${row.device_type || ''}`.toLowerCase();
                 return matchText.includes(searchLower);
@@ -738,6 +744,15 @@
             document.getElementById('editModal').style.display = 'flex';
         }
 
+        // 取得「更新日期」起迄 (YYYY-MM-DD)；只選一天時起迄相同，未選則皆為空
+        function getUpdateDateRange() {
+            const val = document.getElementById('dateRangeInput').value.trim();
+            const matchedDates = val.match(/\d{4}-\d{2}-\d{2}/g) || [];
+            const startDate = matchedDates[0] || '';
+            const endDate = matchedDates[1] || startDate;
+            return { startDate, endDate };
+        }
+
         function initDateRangePicker() {
             flatpickr("#dateRangeInput", {
                 mode: "range",
@@ -745,7 +760,8 @@
                 locale: "zh_tw",
                 locale: { rangeSeparator: " - " },
                 onChange: function(selectedDates) {
-                    if (selectedDates.length === 2) {
+                    // 選完起迄或清除日期時重新查詢
+                    if (selectedDates.length === 2 || selectedDates.length === 0) {
                         currentPage = 1;
                         fetchDeviceList();
                     }
