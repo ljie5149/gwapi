@@ -398,6 +398,15 @@
                 return '-';
             };
 
+            // 依序嘗試多個 tag，取第一個有值者（空字串視為無值），都沒有則用 fallback
+            const getFirstExtraVal = (p, tagKeys, fallback) => {
+                for (const tagKey of tagKeys) {
+                    const val = getExtraVal(p, tagKey);
+                    if (val !== '-' && val !== '') return val;
+                }
+                return (fallback !== undefined && fallback !== null && fallback !== '') ? fallback : '-';
+            };
+
             let deviceColumns = [];
             switch (selectedDeviceName) {
                 case "眼壓儀":
