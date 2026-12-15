@@ -671,10 +671,20 @@
             fetchMeasureData();
         }
 
+        // 預設日期範圍：近 7 天（含今日）
+        function getDefaultDateRange() {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const start = new Date(today);
+            start.setDate(start.getDate() - 6);
+            return [start, today];
+        }
+
         function initDateRangePicker() {
             flatpickr("#dateRangeInput", {
                 mode: "range",
                 dateFormat: "Y-m-d",
+                defaultDate: getDefaultDateRange(),
                 locale: "zh_tw",
                 locale: { rangeSeparator: " - " },
                 onChange: function(selectedDates) {

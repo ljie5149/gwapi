@@ -23,7 +23,7 @@
         echo "開始清理目錄: " . $tmpDir . "\n";
 
         // 計算半年 (180天) 前的時間戳記
-        $sixMonthsAgo = strtotime("-6 months");
+        $sixMonthsAgo = strtotime("-3 months");
 
         if ($files !== false) {
             foreach ($files as $file) {
@@ -49,35 +49,31 @@
         if ($data["status"] == "true") {
 			if ($data["status"] == "true") {
 				// 1. 設備健檢量測 LOG (created_at)
-				$sql = "DELETE FROM log_measure WHERE created_at < NOW() - INTERVAL 12 MONTH;";
+				$sql = "DELETE FROM log_measure WHERE created_at < NOW() - INTERVAL 3 MONTH;";
 				mysqli_query($link, $sql);
 
 				// 2. 機構資料異動 LOG (created_at)
-				$sql = "DELETE FROM log_facility WHERE created_at < NOW() - INTERVAL 6 MONTH;";
+				$sql = "DELETE FROM log_facility WHERE created_at < NOW() - INTERVAL 3 MONTH;";
 				mysqli_query($link, $sql);
 
 				// 3. 會員資料異動 LOG (created_at)
-				$sql = "DELETE FROM log_member WHERE created_at < NOW() - INTERVAL 6 MONTH;";
+				$sql = "DELETE FROM log_member WHERE created_at < NOW() - INTERVAL 3 MONTH;";
 				mysqli_query($link, $sql);
 
 				// 4. API設定異動 LOG (created_at)
-				$sql = "DELETE FROM log_api_config WHERE created_at < NOW() - INTERVAL 6 MONTH;";
+				$sql = "DELETE FROM log_api_config WHERE created_at < NOW() - INTERVAL 3 MONTH;";
 				mysqli_query($link, $sql);
 
 				// 5. 健檢設備資料異動 LOG (created_at)
-				$sql = "DELETE FROM log_device WHERE created_at < NOW() - INTERVAL 6 MONTH;";
+				$sql = "DELETE FROM log_device WHERE created_at < NOW() - INTERVAL 3 MONTH;";
 				mysqli_query($link, $sql);
 
 				// 6. PC設備資料 LOG (created_at)
-				$sql = "DELETE FROM log_pc WHERE created_at < NOW() - INTERVAL 6 MONTH;";
+				$sql = "DELETE FROM log_pc WHERE created_at < NOW() - INTERVAL 3 MONTH;";
 				mysqli_query($link, $sql);
 
 				// 7. 訊息紀錄 LOG (create_date)
-				$sql = "DELETE FROM log_message WHERE create_date < NOW() - INTERVAL 6 MONTH;";
-				mysqli_query($link, $sql);
-
-				// 8. 清除未完單的暫存表 (保留原邏輯)
-				$sql = "DELETE FROM data_applyform_ing WHERE create_date < NOW() AND applyform_name = '';";
+				$sql = "DELETE FROM log_message WHERE create_date < NOW() - INTERVAL 3 DAY;";
 				mysqli_query($link, $sql);
 			}
 		}

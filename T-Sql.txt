@@ -74,6 +74,29 @@ CREATE TABLE log_measure (
     KEY idx_created_at (created_at)
 ) COMMENT='設備健檢量測資料異動LOG表';
 
+-- 1. 機構 + 量測時間：最常見的儀表板、日報/月報與機構查詢條件
+ALTER TABLE data_measure
+    ADD INDEX idx_facility_measure_date (facility_id, measure_date);
+
+-- 2. 機構 + 健檢流水號：依機構查特定健檢單號（比單查 measure_no 更精準，避免跨院撞號）
+ALTER TABLE data_measure
+    ADD INDEX idx_facility_measure_no (facility_id, measure_no);
+
+-- 3. 受檢者查詢（依身分證 / 姓名 + 日期）：查詢某位受檢者的歷史量測紀錄
+ALTER TABLE data_measure
+    ADD INDEX idx_tester_identifier_date (tester_identifier, measure_date);
+
+ALTER TABLE data_measure
+    ADD INDEX idx_tester_name_date (tester_name, measure_date);
+
+-- 4. 離線版待同步排程查詢：篩選特定版本與未上傳資料，並依建立或量測時間排序
+ALTER TABLE data_measure
+    ADD INDEX idx_online_uploaded_created (online_type, is_uploaded, created_at);
+
+-- 5. 編輯/更新時間查詢（視增量同步或稽核需求而定）
+ALTER TABLE data_measure
+    ADD INDEX idx_updated_at (updated_at);
+
 CREATE TABLE data_facility (
     id              INT             UNSIGNED    NOT NULL    AUTO_INCREMENT  COMMENT '機構資料流水號',
 
