@@ -73,7 +73,7 @@
 				mysqli_query($link, $sql);
 
 				// 7. 訊息紀錄 LOG (create_date)
-				$sql = "DELETE FROM log_message WHERE create_date < NOW() - INTERVAL 3 DAY;";
+				$sql = "DELETE FROM log_message WHERE create_date < NOW() - INTERVAL 15 DAY;";
 				mysqli_query($link, $sql);
 			}
 		}
